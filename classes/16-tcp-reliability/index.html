@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Class 16 — TCP reliability, flow control &amp; connection management</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css">
+<link rel="stylesheet" href="../../shared/theme.css">
+</head>
+<body>
+<div class="reveal"><div class="slides">
+
+<!-- ============ 01 TITLE ============ -->
+<section id="title" class="dark" data-background-color="#1a1a1a" data-cap="Class 16 শুরু — → বা Space চাপো পরের ধাপের জন্য।">
+  <div class="tgrid">
+    <div>
+      <div class="kicker">CSE 323 · Chapter 3 · Class 16</div>
+      <h1>TCP: reliability,<br>flow control,<br>connection</h1>
+      <div class="rule"></div>
+      <div class="sub">retransmission · fast retransmit · rwnd · 3-way handshake · close</div>
+      <div class="learn"><span class="lk">আজ শিখবো</span>
+        TCP কীভাবে loss সামলায় — timeout, cumulative ACK, fast retransmit<br>
+        Flow control: receiver-এর buffer-এর হিসাব<br>
+        Connection শুরু (3-way handshake) আর শেষ (FIN)
+      </div>
+      <div class="course">Computer Networking: A Top-Down Approach · Class slides 66–79<br>→ / Space: পরের ধাপ · ←: আগের ধাপ · M: সব slide · R: আবার দেখাও</div>
+    </div>
+    <div class="tl" data-fill></div>
+  </div>
+</section>
+
+<!-- ============ 02 PART 1 ============ -->
+<section id="part-1" class="dark divider" data-background-color="#1a1a1a" data-part="Part 1 · TCP reliable transfer" data-cap="Part 1: TCP-র reliable data transfer।">
+  <div class="kicker">Part 1</div>
+  <h1>TCP reliable data transfer</h1>
+  <div class="rule"></div>
+  <ol class="plist"></ol>
+</section>
+
+<!-- ============ 03 ============ -->
+<section id="sender-events" data-part="Part 1 · TCP reliable transfer" data-cap="TCP sender তিনটা event-এ সাড়া দেয়।">
+  <div class="kicker">Class 16 · TCP sender events</div>
+  <h2>TCP sender: তিনটা event</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="Event 1: application থেকে data আসে — segment বানিয়ে পাঠাও, seq # = NextSeqNum।"><b>Data আসে:</b> segment বানাও, পাঠাও</li>
+      <li data-s="2" data-cap="Timer চালু করো যদি আগে থেকে না চলে — timer সবসময় সবচেয়ে পুরনো unACKed segment-এর জন্য।"><b>Timer:</b> oldest unACKed segment-এর</li>
+      <li data-s="3" data-cap="Event 2: timeout — যে segment-এর seq # সবচেয়ে ছোট, শুধু সেটা আবার পাঠাও, timer restart।"><b>Timeout:</b> শুধু সবচেয়ে পুরনো segment আবার</li>
+      <li data-s="4" data-cap="Event 3: ACK পাওয়া — ACK y যদি SendBase-এর চেয়ে বড় হয়, SendBase = y, আর unACKed থাকলে timer restart।"><b>ACK y:</b> SendBase = y, timer restart</li>
+    </ul>
+    <div class="dia">
+      <div class="gr h"><div>Event</div><div>Action</div></div>
+      <div class="gr" data-s="1"><div><b>data from application</b></div><div>segment বানাও, <b>seq # = NextSeqNum</b>; <br>NextSeqNum += length(data)</div></div>
+      <div class="gr" data-s="2"><div><b>timer চলছে না</b></div><div><b>start timer</b> (oldest unACKed segment-এর জন্য)</div></div>
+      <div class="gr red" data-s="3"><div><b>timeout</b></div><div>smallest seq # segment <b>আবার পাঠাও</b>; start timer</div></div>
+      <div class="gr grn" data-s="4"><div><b>ACK received, ACK field = y</b></div><div>y &gt; SendBase হলে <b>SendBase = y</b>; unACKed থাকলে timer restart</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 04 ============ -->
+<section id="ack-table" data-part="Part 1 · TCP reliable transfer" data-cap="Receiver কখন কীভাবে ACK দেয় — RFC 5681-এর নিয়ম।">
+  <div class="kicker">Class 16 · TCP ACK generation</div>
+  <h2>TCP receiver: ACK generation</h2>
+  <div class="cols w">
+    <ul class="bul">
+      <li data-s="1" data-cap="Case 1: expected seq # সহ in-order segment এলো, আগের সব data আগেই ACKed — তখন delayed ACK: 500 ms পর্যন্ত অপেক্ষা।"><b>In-order, সব ACKed:</b> delayed ACK</li>
+      <li data-s="2" data-cap="Case 2: in-order segment এলো, কিন্তু আরেকটা in-order segment ACK-এর অপেক্ষায় — একটাই cumulative ACK এখনই পাঠাও।"><b>দুটো in-order:</b> একটা cumulative ACK</li>
+      <li data-s="3" data-cap="Case 3: ফাঁক আছে এমন out-of-order segment এলো — এখনই duplicate ACK, পরের expected byte সহ।"><b>Gap দেখা গেলো:</b> duplicate ACK এখনই</li>
+      <li data-s="4" data-cap="Case 4: যে segment ফাঁক পূরণ করে — ফাঁকের নিচের প্রান্ত থেকে শুরু হলে — এখনই ACK।"><b>Gap পূরণ:</b> এখনই ACK</li>
+    </ul>
+    <div class="dia">
+      <div class="gr h"><div>Event at receiver</div><div>TCP receiver action</div></div>
+      <div class="gr" data-s="1"><div>expected seq # সহ <b>in-order</b> segment; আগের সব data ACKed</div><div><b>Delayed ACK</b> — পরের in-order segment-এর জন্য <b>500 ms</b> অপেক্ষা; না এলে ACK পাঠাও</div></div>
+      <div class="gr grn" data-s="2"><div><b>in-order</b> segment; আরেকটা in-order segment-এর ACK pending</div><div><b>এখনই একটা cumulative ACK</b> — দুটোকেই ACK করে</div></div>
+      <div class="gr red" data-s="3"><div><b>out-of-order</b> segment, higher-than-expected seq # (gap detected)</div><div><b>এখনই duplicate ACK</b> — পরের expected byte-এর seq # সহ</div></div>
+      <div class="gr grn" data-s="4"><div>যে segment <b>gap partially/completely পূরণ</b> করে</div><div>segment gap-এর <b>lower end</b> থেকে শুরু হলে <b>এখনই ACK</b></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 05 ============ -->
+<section id="retx-lost-ack" data-part="Part 1 · TCP reliable transfer" data-cap="Retransmission scenario 1: ACK হারালে কী হয়।">
+  <div class="kicker">Class 16 · TCP retransmission scenarios</div>
+  <h2>Scenario 1: lost ACK</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="Host A, Seq=92 থেকে 8 byte data পাঠায়। SendBase=92।"><b>A:</b> Seq = 92, 8 bytes</li>
+      <li data-s="2" data-cap="B ACK=100 পাঠায় (92 + 8 = 100) — কিন্তু ACK পথে হারিয়ে যায়।"><b>ACK = 100:</b> পথে হারালো</li>
+      <li data-s="3" data-cap="A-র timer শেষ হয় — timeout! সে Seq=92 segment আবার পাঠায়।"><b>Timeout:</b> A আবার Seq = 92 পাঠায়</li>
+      <li data-s="4" data-cap="B duplicate চিনে ফেলে দেয়, আবার ACK=100 পাঠায়। এবার A পায় — SendBase=100।"><b>ACK = 100:</b> এবার পৌঁছালো, SendBase = 100</li>
+    </ul>
+    <div class="dia">
+      <seq hosts="Host A|Host B" w="620" ml="150" mr="150" rowh="40">
+        <note h="0" y="0" l="SendBase = 92" side="l" c="b" s="1"/>
+        <msg f="0" t="1" y="0.1" dy="1.5" l="Seq=92, 8 bytes data" lp="0.4" s="1"/>
+        <msg f="1" t="0" y="1.6" dy="1.5" l="ACK=100" k="a" lost s="2"/>
+        <note h="0" y="3.4" l="timeout" side="l" c="r" s="3"/>
+        <msg f="0" t="1" y="3.5" dy="1.5" l="Seq=92, 8 bytes data" lp="0.4" hl s="3"/>
+        <msg f="1" t="0" y="5.0" dy="1.5" l="ACK=100" k="a" s="4"/>
+        <note h="0" y="6.6" l="SendBase = 100" side="l" c="g" s="4"/>
+      </seq>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 06 ============ -->
+<section id="retx-premature" data-part="Part 1 · TCP reliable transfer" data-cap="Retransmission scenario 2: timeout খুব তাড়াতাড়ি শেষ হলে।">
+  <div class="kicker">Class 16 · TCP retransmission scenarios</div>
+  <h2>Scenario 2: premature timeout</h2>
+  <div class="cols w">
+    <ul class="bul">
+      <li data-s="1" data-cap="A দুটো segment পাঠায়: Seq=92 (8 bytes) আর Seq=100 (20 bytes)।"><b>A:</b> Seq = 92 (8 B), Seq = 100 (20 B)</li>
+      <li data-s="2" data-cap="ACK আসার আগেই Seq=92-এর timer শেষ! Timeout, তাই A Seq=92 আবার পাঠায়।"><b>Timeout:</b> ACK আসার আগেই — Seq = 92 আবার</li>
+      <li data-s="3" data-cap="এরপর ACK=100 আর ACK=120 পৌঁছায়। SendBase 92 → 100 → 120 হয়।"><b>ACK = 100, 120:</b> SendBase 92 → 100 → 120</li>
+      <li data-s="4" data-cap="B retransmit করা Seq=92 duplicate চিনে ফেলে দেয়, আর cumulative ACK=120 পাঠায়। ক্ষতি নেই, শুধু অতিরিক্ত packet।"><b>Duplicate:</b> B discard, ACK = 120</li>
+    </ul>
+    <div class="dia">
+      <seq hosts="Host A|Host B" w="640" ml="150" mr="150" rowh="38">
+        <note h="0" y="0" l="SendBase = 92" side="l" c="b" s="1"/>
+        <msg f="0" t="1" y="0.1" dy="1.8" l="Seq=92, 8 bytes data" lp="0.4" s="1"/>
+        <msg f="0" t="1" y="0.8" dy="1.8" l="Seq=100, 20 bytes data" lp="0.4" s="1"/>
+        <note h="0" y="2.4" l="timeout" side="l" c="r" s="2"/>
+        <msg f="0" t="1" y="2.4" dy="1.8" l="Seq=92, 8 bytes data" lp="0.4" hl s="2"/>
+        <msg f="1" t="0" y="1.9" dy="1.8" l="ACK=100" lp="0.2" k="a" s="3"/>
+        <msg f="1" t="0" y="2.6" dy="1.8" l="ACK=120" lp="0.2" k="a" s="3"/>
+        <note h="0" y="3.9" l="SendBase = 100" side="l" c="g" s="3"/>
+        <note h="0" y="4.6" l="SendBase = 120" side="l" c="g" s="3"/>
+        <msg f="1" t="0" y="4.2" dy="1.8" l="ACK=120" lp="0.2" k="a" s="4"/>
+        <note h="1" y="4.3" l="duplicate|→ discard" side="r" c="r" s="4"/>
+      </seq>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 07 ============ -->
+<section id="retx-cumulative" data-part="Part 1 · TCP reliable transfer" data-cap="Retransmission scenario 3: cumulative ACK একটা হারানো ACK ঢেকে দেয়।">
+  <div class="kicker">Class 16 · TCP retransmission scenarios</div>
+  <h2>Scenario 3: cumulative ACK ঢেকে দেয়</h2>
+  <div class="cols w">
+    <ul class="bul">
+      <li data-s="1" data-cap="A আবার Seq=92 (8 bytes) আর Seq=100 (20 bytes) পাঠায়।"><b>A:</b> Seq = 92 (8 B), Seq = 100 (20 B)</li>
+      <li data-s="2" data-cap="B ACK=100 পাঠায় — কিন্তু সেটা হারিয়ে যায়।"><b>ACK = 100:</b> হারালো</li>
+      <li data-s="3" data-cap="ACK=120 timeout-এর আগে পৌঁছায়। ACK=120 মানে 119 পর্যন্ত সব পেয়েছি — তাই হারানো ACK=100-ও ঢাকা পড়ে।"><b>ACK = 120:</b> timeout-এর আগে পৌঁছালো</li>
+      <li data-s="4" data-cap="কোনো retransmission লাগলো না। SendBase=120, A পরের segment Seq=120 পাঠায়।"><b>ফল:</b> retransmit নেই, SendBase = 120</li>
+    </ul>
+    <div class="dia">
+      <seq hosts="Host A|Host B" w="640" ml="150" mr="150" rowh="38">
+        <note h="0" y="0" l="SendBase = 92" side="l" c="b" s="1"/>
+        <msg f="0" t="1" y="0.1" dy="1.8" l="Seq=92, 8 bytes data" lp="0.4" s="1"/>
+        <msg f="0" t="1" y="0.8" dy="1.8" l="Seq=100, 20 bytes data" lp="0.4" s="1"/>
+        <msg f="1" t="0" y="1.9" dy="1.8" l="ACK=100" lp="0.2" k="a" lost s="2"/>
+        <msg f="1" t="0" y="2.6" dy="1.8" l="ACK=120" lp="0.2" k="a" s="3"/>
+        <note h="0" y="4.5" l="SendBase = 120" side="l" c="g" s="4"/>
+        <msg f="0" t="1" y="4.6" dy="1.8" l="Seq=120, 15 bytes data" lp="0.4" s="4"/>
+        <note h="1" y="1.9" l="ACK = 100 হারালেও|ACK = 120 তাকে ঢেকে দেয়" side="r" c="g" s="3"/>
+      </seq>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 08 ============ -->
+<section id="fast-retx" data-part="Part 1 · TCP reliable transfer" data-cap="Fast retransmit: timeout-এর জন্য না থেকে 3টা duplicate ACK দেখেই আবার পাঠাও।">
+  <div class="kicker">Class 16 · TCP fast retransmit</div>
+  <h2>Fast retransmit: 3 duplicate ACK</h2>
+  <div class="cols w">
+    <ul class="bul">
+      <li data-s="1" data-cap="Timeout period প্রায়ই অনেক লম্বা — loss ধরতে দেরি হয়। কিন্তু duplicate ACK দেখেও loss বোঝা যায়।"><b>সমস্যা:</b> timeout লম্বা, loss ধরতে দেরি</li>
+      <li data-s="2" data-cap="Sender একই data-র জন্য একই ACK একাধিকবার পেলে বুঝতে পারে পরের segment হারিয়েছে। Seq=100 হারালে বাকি segment-এর জন্য ACK=100 বারবার আসে।"><b>Duplicate ACK:</b> একই ACK বারবার = gap আছে</li>
+      <li data-s="3" data-cap="একই data-র জন্য 4টা ACK মানে মূল ACK + 3টা duplicate ACK। তখন timeout-এর আগেই সবচেয়ে পুরনো unACKed segment আবার পাঠাও।"><b>3 duplicate ACK:</b> timeout-এর আগেই retransmit</li>
+      <li data-s="4" data-cap="Seq=100 পৌঁছাতেই B-র cumulative ACK লাফ দিয়ে 157 হয়ে যায়, কারণ 120 থেকে 156 পর্যন্ত আগেই buffer ছিল।"><b>ফল:</b> cumulative ACK একলাফে 157</li>
+    </ul>
+    <div class="dia">
+      <seq hosts="Host A|Host B" w="640" ml="130" mr="130" rowh="30">
+        <msg f="0" t="1" y="0" dy="2.4" l="Seq=92" lp="0.2" s="2"/>
+        <msg f="0" t="1" y="0.9" dy="2.4" l="Seq=100" lp="0.2" lost s="2"/>
+        <msg f="0" t="1" y="1.8" dy="2.4" l="Seq=120" lp="0.2" s="2"/>
+        <msg f="0" t="1" y="2.7" dy="2.4" l="Seq=135" lp="0.2" s="2"/>
+        <msg f="0" t="1" y="3.6" dy="2.4" l="Seq=141" lp="0.2" s="2"/>
+        <msg f="1" t="0" y="2.4" dy="2.4" l="ACK=100" lp="0.2" k="a" s="2"/>
+        <msg f="1" t="0" y="4.2" dy="2.4" l="ACK=100 (dup 1)" lp="0.2" k="g" s="2"/>
+        <msg f="1" t="0" y="5.1" dy="2.4" l="ACK=100 (dup 2)" lp="0.2" k="g" s="2"/>
+        <msg f="1" t="0" y="6.0" dy="2.4" l="ACK=100 (dup 3)" lp="0.2" k="g" s="3"/>
+        <note h="0" y="8.5" l="3 duplicate ACK!|timeout-এর আগেই" side="l" c="r" s="3"/>
+        <msg f="0" t="1" y="8.4" dy="2.4" l="Seq=100" lp="0.2" hl s="3"/>
+        <msg f="1" t="0" y="10.8" dy="2.4" l="ACK=157" lp="0.2" k="a" s="4"/>
+        <note h="1" y="10.9" l="gap পূরণ →|cumulative ACK" side="r" c="g" s="4"/>
+      </seq>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 09 PART 2 ============ -->
+<section id="part-2" class="dark divider" data-background-color="#1a1a1a" data-part="Part 2 · Flow control" data-cap="Part 2: TCP flow control।">
+  <div class="kicker">Part 2</div>
+  <h1>TCP flow control</h1>
+  <div class="rule"></div>
+  <ol class="plist"></ol>
+</section>
+
+<!-- ============ 10 ============ -->
+<section id="flow-idea" data-part="Part 2 · Flow control" data-cap="Flow control: receiver-এর buffer যেন ভরে না যায়।">
+  <div class="kicker">Class 16 · TCP flow control</div>
+  <h2>Flow control: receiver-এর buffer বাঁচাও</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="Receiver-এর একটা receive buffer আছে — RcvBuffer। সাধারণত ডিফল্ট 4096 byte।"><b>RcvBuffer:</b> receiver-এর buffer (default 4096 B)</li>
+      <li data-s="2" data-cap="Buffer-এ যা জমে আছে, application এখনো পড়েনি — LastByteRcvd − LastByteRead।"><b>জমে আছে:</b> LastByteRcvd − LastByteRead</li>
+      <li data-s="3" data-cap="খালি জায়গা = rwnd। Receiver এটা প্রতিটা segment-এর header-এ sender-কে জানায়।"><b>rwnd:</b> খালি জায়গা, header-এ জানানো হয়</li>
+      <li data-s="4" data-cap="Sender নিশ্চিত করে unACKed data কখনো rwnd ছাড়িয়ে না যায় — তাহলে buffer overflow হবে না।"><b>Sender:</b> in-flight data ≤ rwnd</li>
+    </ul>
+    <div class="dia">
+      <svg viewBox="0 0 600 330">
+        <g data-s="1">
+          <rect x="30" y="70" width="540" height="64" rx="8" class="o"/>
+          <text x="300" y="56" text-anchor="middle" class="mi b">RcvBuffer</text>
+          <path class="lg" d="M30,150 H570"/><path class="lg" d="M30,144 V156 M570,144 V156"/>
+        </g>
+        <g data-s="2">
+          <rect x="30" y="70" width="250" height="64" rx="8" class="cS"/>
+          <text x="155" y="98" text-anchor="middle" class="mi b">buffered data</text>
+          <text x="155" y="118" text-anchor="middle" class="m">application এখনো পড়েনি</text>
+          <path class="lR" d="M30,176 H280"/><path class="lR" d="M30,170 V182 M280,170 V182"/>
+          <text x="155" y="198" text-anchor="middle" class="mi tR">LastByteRcvd − LastByteRead</text>
+        </g>
+        <g data-s="3">
+          <path d="M282,70 H562 a8,8 0 0 1 8,8 V126 a8,8 0 0 1 -8,8 H282 z" style="fill:#e2ede2;stroke:#4a7c4e;stroke-width:1.5"/>
+          <text x="426" y="98" text-anchor="middle" class="mi b tG">rwnd (free space)</text>
+          <text x="426" y="118" text-anchor="middle" class="m">segment header-এ পাঠানো হয়</text>
+          <rect x="30" y="224" width="540" height="40" rx="8" class="eqbox" style="fill:#fff;stroke:#141414;stroke-width:1.5"/>
+          <text x="300" y="249" text-anchor="middle" class="mi">rwnd = RcvBuffer − [LastByteRcvd − LastByteRead]</text>
+        </g>
+        <g data-s="4">
+          <rect x="30" y="278" width="540" height="40" rx="8" style="fill:#dde6f0;stroke:#3b6ea5;stroke-width:1.5"/>
+          <text x="300" y="303" text-anchor="middle" class="mi b">sender: LastByteSent − LastByteAcked ≤ rwnd</text>
+        </g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 11 ============ -->
+<section id="flow-example" data-part="Part 2 · Flow control" data-cap="Flow control-এর একটা উদাহরণ — rwnd কমতে কমতে 0 হলে কী হয়।">
+  <div class="kicker">Class 16 · TCP flow control example</div>
+  <h2>উদাহরণ: rwnd কমে 0 হলে</h2>
+  <div class="cols w">
+    <ul class="bul">
+      <li data-s="1" data-cap="উদাহরণের সংখ্যাগুলো বোঝার সুবিধার জন্য নেওয়া। B-র RcvBuffer = 4096 byte। A 2048 byte পাঠায়, application এখনো পড়েনি।"><b>A পাঠায়:</b> 2048 byte, B-র buffer 4096</li>
+      <li data-s="2" data-cap="B ACK পাঠায় rwnd=2048 সহ — buffer-এর অর্ধেক ভরা।"><b>B জানায়:</b> rwnd = 2048</li>
+      <li data-s="3" data-cap="A আরো 2048 byte পাঠায় — ঠিক rwnd-এর সমান। B-র application এখনো পড়েনি, তাই rwnd=0।"><b>rwnd = 0:</b> A আর পাঠায় না</li>
+      <li data-s="4" data-cap="Application buffer থেকে data পড়লে জায়গা খালি হয়, B নতুন rwnd জানায়, আর A আবার পাঠাতে পারে। (বইয়ে: rwnd=0 হলে A এক byte-এর segment পাঠিয়ে চলে, যাতে নতুন rwnd জানতে পারে।)"><b>Application পড়ে:</b> নতুন rwnd, A আবার পাঠায়</li>
+    </ul>
+    <div class="dia">
+      <seq hosts="Host A (sender)|Host B (receiver)" w="640" ml="170" mr="170" rowh="38">
+        <msg f="0" t="1" y="0" dy="1.5" l="Seq=0, 2048 bytes" lp="0.3" s="1"/>
+        <msg f="1" t="0" y="1.5" dy="1.5" l="ACK=2048, rwnd=2048" lp="0.35" k="a" s="2"/>
+        <msg f="0" t="1" y="3.1" dy="1.5" l="Seq=2048, 2048 bytes" lp="0.3" s="3"/>
+        <msg f="1" t="0" y="4.6" dy="1.5" l="ACK=4096, rwnd=0" lp="0.35" k="a" hl s="3"/>
+        <note h="0" y="6.2" l="rwnd = 0|→ A থামে" side="l" c="r" s="3"/>
+        <note h="1" y="6.0" l="application 4096 byte|পড়ে নিলো" side="r" c="g" s="4"/>
+        <msg f="1" t="0" y="6.3" dy="1.5" l="ACK=4096, rwnd=4096" lp="0.35" k="a" s="4"/>
+        <msg f="0" t="1" y="7.8" dy="1.5" l="Seq=4096, data…" lp="0.3" s="4"/>
+      </seq>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 12 PART 3 ============ -->
+<section id="part-3" class="dark divider" data-background-color="#1a1a1a" data-part="Part 3 · Connection management" data-cap="Part 3: connection শুরু ও শেষ।">
+  <div class="kicker">Part 3</div>
+  <h1>TCP connection management</h1>
+  <div class="rule"></div>
+  <ol class="plist"></ol>
+</section>
+
+<!-- ============ 13 ============ -->
+<section id="handshake" data-part="Part 3 · Connection management" data-cap="3-way handshake: data পাঠানোর আগে দুই পক্ষ সম্মত হয়।">
+  <div class="kicker">Class 16 · TCP connection management</div>
+  <h2>3-way handshake</h2>
+  <div class="cols w">
+    <ul class="bul">
+      <li data-s="1" data-cap="Data পাঠানোর আগে sender ও receiver handshake করে — দুজনেই connection চায়, আর connection-এর parameter ঠিক করে।"><b>উদ্দেশ্য:</b> connection ও parameter ঠিক করা</li>
+      <li data-s="2" data-cap="Step 1: client SYN পাঠায় — SYN bit=1, নিজের initial seq # x বেছে নিয়ে।"><b>1. SYN:</b> SYNbit = 1, Seq = x</li>
+      <li data-s="3" data-cap="Step 2: server SYNACK পাঠায় — নিজের initial seq # y, আর ACK = x+1।"><b>2. SYNACK:</b> Seq = y, ACKnum = x + 1</li>
+      <li data-s="4" data-cap="Step 3: client ACK পাঠায় — ACK = y+1। এই segment-এ client থেকে server-এর data-ও থাকতে পারে। এবার দুজনেই ESTAB।"><b>3. ACK:</b> ACKnum = y + 1 → ESTAB</li>
+    </ul>
+    <div class="dia">
+      <seq hosts="client|server" w="640" ml="160" mr="170" rowh="38">
+        <note h="1" y="0" l="LISTEN" side="r" c="m" s="1"/>
+        <note h="0" y="0" l="choose init seq # x|send TCP SYN msg" side="l" c="b" s="2"/>
+        <msg f="0" t="1" y="0.5" dy="1.5" l="SYNbit=1, Seq=x" lp="0.3" s="2"/>
+        <note h="0" y="2.1" l="SYNSENT" side="l" c="m" s="2"/>
+        <note h="1" y="2.05" l="SYN RCVD|choose init seq # y|send SYNACK, ACKnum=x+1" side="r" c="g" s="3"/>
+        <msg f="1" t="0" y="2.1" dy="1.5" l="SYNbit=1, Seq=y|ACKbit=1, ACKnum=x+1" lp="0.45" k="a" s="3"/>
+        <note h="0" y="3.7" l="ESTAB|received SYNACK(x)|→ server is live" side="l" c="g" s="4"/>
+        <msg f="0" t="1" y="3.8" dy="1.5" l="ACKbit=1, ACKnum=y+1" lp="0.3" s="4"/>
+        <note h="1" y="5.3" l="ESTAB|received ACK(y)|→ client is live" side="r" c="g" s="4"/>
+      </seq>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 14 ============ -->
+<section id="handshake-code" data-part="Part 3 · Connection management" data-cap="Socket code আর 3-way handshake কীভাবে মেলে।">
+  <div class="kicker">Class 16 · TCP connection management</div>
+  <h2>Socket code ও handshake</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="Server: welcoming socket তৈরি করে LISTEN state-এ থাকে।"><b>Server:</b> listen → LISTEN state</li>
+      <li data-s="2" data-cap="Client: connect() call করলেই SYN যায় — 3-way handshake শুরু।"><b>Client:</b> connect() → SYN পাঠায়</li>
+      <li data-s="3" data-cap="Server: accept() — handshake শেষ হলে নতুন connection socket পায়, client-এর সাথে কথা বলার জন্য।"><b>Server:</b> accept() → নতুন connection socket</li>
+    </ul>
+    <div class="dia">
+      <div class="stack">
+        <div class="obox blue" data-s="1"><b>Server</b><br><span class="tip">welcoming socket</span><pre style="margin:6px 0 0;font-family:var(--mono);font-size:13.5px;line-height:1.6">serverSocket = socket(AF_INET, SOCK_STREAM)
+serverSocket.bind(('', serverPort))
+serverSocket.listen(1)          <span style="color:var(--blue)"># LISTEN</span></pre></div>
+        <div class="obox red" data-s="2"><b>Client</b><br><span class="tip">SYN পাঠায়</span><pre style="margin:6px 0 0;font-family:var(--mono);font-size:13.5px;line-height:1.6">clientSocket = socket(AF_INET, SOCK_STREAM)
+clientSocket.connect((serverName, serverPort))
+                              <span style="color:var(--red)"># SYN → SYNACK → ACK</span></pre></div>
+        <div class="obox green" data-s="3"><b>Server</b><br><span class="tip">handshake শেষ</span><pre style="margin:6px 0 0;font-family:var(--mono);font-size:13.5px;line-height:1.6">connectionSocket, addr = serverSocket.accept()
+                              <span style="color:var(--green)"># ESTAB: নতুন socket</span></pre></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 15 ============ -->
+<section id="close" data-part="Part 3 · Connection management" data-cap="Connection বন্ধ করা — FIN আর ACK-এর ধাপ।">
+  <div class="kicker">Class 16 · TCP closing a connection</div>
+  <h2>Connection বন্ধ করা</h2>
+  <div class="cols w">
+    <ul class="bul">
+      <li data-s="1" data-cap="Client close করতে চাইলে FIN bit=1 পাঠায়। Client এখন FIN_WAIT_1।"><b>1. FIN:</b> client close চায়</li>
+      <li data-s="2" data-cap="Server ACK দেয়। Client FIN_WAIT_2 — server-এর FIN-এর অপেক্ষায়। Server CLOSE_WAIT, এখনো data পাঠাতে পারে।"><b>2. ACK:</b> server সম্মতি দেয়</li>
+      <li data-s="3" data-cap="Server-ও FIN পাঠায় — এখন সে LAST_ACK-এ।"><b>3. FIN:</b> server-ও close চায়</li>
+      <li data-s="4" data-cap="Client ACK দেয়, আর TIMED_WAIT-এ যায় — 2 × max segment lifetime অপেক্ষা করে। তারপর CLOSED। Server ACK পেয়েই CLOSED।"><b>4. ACK:</b> client TIMED_WAIT → CLOSED</li>
+    </ul>
+    <div class="dia">
+      <seq hosts="client|server" w="640" ml="160" mr="170" rowh="36">
+        <note h="0" y="0" l="clientSocket.close()" side="l" c="b" s="1"/>
+        <msg f="0" t="1" y="0.2" dy="1.4" l="FINbit=1, seq=x" lp="0.3" s="1"/>
+        <note h="0" y="1.7" l="FIN_WAIT_1" side="l" c="m" s="1"/>
+        <note h="1" y="1.6" l="CLOSE_WAIT" side="r" c="m" s="2"/>
+        <msg f="1" t="0" y="1.7" dy="1.4" l="ACKbit=1, ACKnum=x+1" lp="0.3" k="a" s="2"/>
+        <note h="0" y="3.2" l="FIN_WAIT_2" side="l" c="m" s="2"/>
+        <note h="1" y="3.4" l="can still send data" side="r" c="g" s="2"/>
+        <msg f="1" t="0" y="4.2" dy="1.4" l="FINbit=1, seq=y" lp="0.3" s="3"/>
+        <note h="1" y="4.1" l="LAST_ACK" side="r" c="m" s="3"/>
+        <note h="0" y="5.7" l="TIMED_WAIT|(2 × max segment lifetime)" side="l" c="r" s="4"/>
+        <msg f="0" t="1" y="5.8" dy="1.4" l="ACKbit=1, ACKnum=y+1" lp="0.3" s="4"/>
+        <note h="1" y="7.2" l="CLOSED" side="r" c="g" s="4"/>
+        <note h="0" y="8.3" l="CLOSED" side="l" c="g" s="4"/>
+      </seq>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 16 ============ -->
+<section id="states-client" data-part="Part 3 · Connection management" data-cap="Client-এর TCP state-গুলো — শুরু থেকে শেষ।">
+  <div class="kicker">Class 16 · TCP states</div>
+  <h2>TCP client lifecycle</h2>
+  <div class="cols w">
+    <ul class="bul">
+      <li data-s="1" data-cap="Client CLOSED থেকে শুরু করে SYN পাঠায় — SYN_SENT।"><b>Open:</b> CLOSED → SYN_SENT</li>
+      <li data-s="2" data-cap="SYNACK পেয়ে ACK পাঠায় — ESTABLISHED, data আদান-প্রদান শুরু।"><b>Connected:</b> ESTABLISHED</li>
+      <li data-s="3" data-cap="Close করার সময় FIN → FIN_WAIT_1, ACK পেয়ে FIN_WAIT_2, server-এর FIN পেয়ে TIME_WAIT।"><b>Close:</b> FIN_WAIT_1 → FIN_WAIT_2 → TIME_WAIT</li>
+      <li data-s="4" data-cap="TIME_WAIT-এ কিছুক্ষণ অপেক্ষা করে (2 × max segment lifetime) তারপর CLOSED।"><b>Finish:</b> অপেক্ষা শেষে CLOSED</li>
+    </ul>
+    <div class="dia">
+      <fsm w="640" h="340">
+        <st id="c0" x="80" y="60" l="CLOSED" w="110" h="40" init s="1"/>
+        <st id="c1" x="320" y="60" l="SYN_SENT" w="110" h="40" s="1"/>
+        <st id="c2" x="560" y="60" l="ESTABLISHED" w="120" h="40" s="2"/>
+        <st id="c3" x="560" y="260" l="FIN_WAIT_1" w="120" h="40" s="3"/>
+        <st id="c4" x="320" y="260" l="FIN_WAIT_2" w="120" h="40" s="3"/>
+        <st id="c5" x="80" y="260" l="TIME_WAIT" w="110" h="40" s="3"/>
+        <ed from="c0" to="c1" l="send SYN" ls="t" c="b" s="1"/>
+        <ed from="c1" to="c2" l="rcv SYN&amp;ACK|send ACK" ls="t" c="g" s="2"/>
+        <ed from="c2" to="c3" l="close()|send FIN" ls="l" c="b" s="3"/>
+        <ed from="c3" to="c4" l="rcv ACK" ls="t" c="g" s="3"/>
+        <ed from="c4" to="c5" l="rcv FIN|send ACK" ls="t" c="b" s="3"/>
+        <ed from="c5" to="c0" l="wait 2 × max|segment lifetime" ls="r" c="r" s="4"/>
+      </fsm>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 17 ============ -->
+<section id="states-server" data-part="Part 3 · Connection management" data-cap="Server-এর TCP state-গুলো।">
+  <div class="kicker">Class 16 · TCP states</div>
+  <h2>TCP server lifecycle</h2>
+  <div class="cols w">
+    <ul class="bul">
+      <li data-s="1" data-cap="Server আগে থেকেই LISTEN state-এ অপেক্ষা করে।"><b>Wait:</b> CLOSED → LISTEN</li>
+      <li data-s="2" data-cap="SYN পেয়ে SYNACK পাঠায় — SYN_RCVD। client-এর ACK এলে ESTABLISHED।"><b>Handshake:</b> SYN_RCVD → ESTABLISHED</li>
+      <li data-s="3" data-cap="Client-এর FIN পেয়ে ACK দেয় — CLOSE_WAIT। এখনো data পাঠাতে পারে।"><b>Client close:</b> CLOSE_WAIT</li>
+      <li data-s="4" data-cap="নিজের FIN পাঠিয়ে LAST_ACK, শেষ ACK পেয়ে CLOSED।"><b>Finish:</b> LAST_ACK → CLOSED</li>
+    </ul>
+    <div class="dia">
+      <fsm w="640" h="340">
+        <st id="s0" x="80" y="60" l="CLOSED" w="110" h="40" init s="1"/>
+        <st id="s1" x="320" y="60" l="LISTEN" w="110" h="40" s="1"/>
+        <st id="s2" x="560" y="60" l="SYN_RCVD" w="120" h="40" s="2"/>
+        <st id="s3" x="560" y="260" l="ESTABLISHED" w="130" h="40" s="2"/>
+        <st id="s4" x="320" y="260" l="CLOSE_WAIT" w="120" h="40" s="3"/>
+        <st id="s5" x="80" y="260" l="LAST_ACK" w="110" h="40" s="4"/>
+        <ed from="s0" to="s1" l="listen()" ls="t" c="b" s="1"/>
+        <ed from="s1" to="s2" l="rcv SYN|send SYN&amp;ACK" ls="t" c="b" s="2"/>
+        <ed from="s2" to="s3" l="rcv ACK" ls="l" c="g" s="2"/>
+        <ed from="s3" to="s4" l="rcv FIN|send ACK" ls="t" c="b" s="3"/>
+        <ed from="s4" to="s5" l="close()|send FIN" ls="t" c="b" s="4"/>
+        <ed from="s5" to="s0" l="rcv ACK" ls="r" c="g" s="4"/>
+      </fsm>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 18 PART 4 ============ -->
+<section id="part-4" class="dark divider" data-background-color="#1a1a1a" data-part="Part 4 · Practice" data-cap="Part 4: study guide-এর প্রশ্ন ও exercise।">
+  <div class="kicker">Part 4</div>
+  <h1>Practice &amp; worked examples</h1>
+  <div class="rule"></div>
+  <ol class="plist"></ol>
+</section>
+
+<!-- ============ 19 ============ -->
+<section id="worked-q3" data-part="Part 4 · Practice" data-cap="Knowledge Test #3 Q3 — ধাপে ধাপে সমাধান।">
+  <div class="kicker">Study guide · Knowledge Test #3 · Q3</div>
+  <h2>Worked example: seq # ও ACK #</h2>
+  <div class="cols w">
+    <ul class="bul">
+      <li data-s="1" data-cap="প্রশ্ন: B আগেই byte 248 পর্যন্ত পেয়েছে। A পরপর দুটো segment পাঠায় — 40 byte ও 60 byte। প্রথমটার seq = 249, source port 503, destination port 80।"><b>Setup:</b> B পেয়েছে 248 পর্যন্ত; seg1 = 249 (40 B)</li>
+      <li data-s="2" data-cap="(a) দ্বিতীয় segment-এর seq = 249 + 40 = 289। Port একই: source 503, destination 80।"><b>(a)</b> seg2: seq = 289, ports 503 → 80</li>
+      <li data-s="3" data-cap="(b) প্রথম আগে এলে ACK = 289 — পরের expected byte। ACK-এর port উল্টো: source 80, destination 503।"><b>(b)</b> ACK = 289, ports 80 → 503</li>
+      <li data-s="4" data-cap="(c) দ্বিতীয় আগে এলে gap আছে — B এখনো 249 চায়, তাই ACK = 249 (duplicate-জাতীয়)।"><b>(c)</b> seg2 আগে এলে ACK = 249</li>
+    </ul>
+    <div class="dia">
+      <seq hosts="A (port 503)|B (port 80)" w="640" ml="180" mr="170" rowh="38">
+        <note h="1" y="0" l="received through byte 248" side="r" c="m" s="1"/>
+        <msg f="0" t="1" y="0.2" dy="1.6" l="seq=249, 40 bytes" lp="0.2" s="1"/>
+        <msg f="0" t="1" y="0.9" dy="1.6" l="seq=289, 60 bytes" lp="0.2" s="2"/>
+        <msg f="1" t="0" y="1.8" dy="1.6" l="ACK=289" lp="0.2" k="a" s="3"/>
+        <msg f="1" t="0" y="2.5" dy="1.6" l="ACK=349" lp="0.2" k="a" s="3"/>
+        <note h="1" y="4.4" l="(c) seg2 আগে এলে:|ACK = 249" side="r" c="r" s="4"/>
+      </seq>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 20 ============ -->
+<section id="practice-1" data-part="Part 4 · Practice" data-cap="Study guide · Knowledge Test #3 (Q1, Q2, Q4, Q5) — আগে নিজে ভাবো, তারপর Show answer।">
+  <div class="kicker">Study guide · Knowledge Test #3</div>
+  <h2>Practice questions (1/3)</h2>
+  <div class="qa">
+    <div class="q" data-s="1" data-cap="Q1: True / False — তিনটা statement।">
+      <div class="qn">Q1</div>
+      <div class="qt">True or False? (a) B-র পাঠানোর মতো data না থাকলে B ACK পাঠায় না। (b) RcvWindow-এর size connection জুড়ে বদলায় না। (c) A-র unACKed byte advertised receiver buffer-এর চেয়ে বেশি হতে পারে না।</div>
+      <button>Show answer</button>
+      <div class="ans"><div><ul>
+        <li><b>(a) False।</b> data না থাকলে piggyback হয় না, কিন্তু B তখন <b>আলাদা ACK segment</b> পাঠায়।</li>
+        <li><b>(b) False।</b> rwnd প্রতিটা ACK-এ বদলায় — application কতটা পড়েছে তার উপর নির্ভর করে।</li>
+        <li><b>(c) True।</b> sender LastByteSent − LastByteAcked ≤ rwnd মেনে চলে।</li>
+      </ul></div></div>
+    </div>
+    <div class="q" data-s="2" data-cap="Q2: TCP header-এর field-গুলো কেন?">
+      <div class="qn">Q2</div>
+      <div class="qt">TCP segment structure-এ কেন লাগে: port number, sequence ও acknowledgement number, receive window?</div>
+      <button>Show answer</button>
+      <div class="ans"><div><ul>
+        <li><b>Source/destination port:</b> multiplexing/demultiplexing — কোন process-এর data।</li>
+        <li><b>Sequence number:</b> segment-এর প্রথম byte-এর নম্বর — ক্রম ও retransmission ঠিক রাখে।</li>
+        <li><b>Acknowledgement number:</b> পরের expected byte — cumulative ACK, reliable transfer।</li>
+        <li><b>Receive window:</b> flow control — receiver কত byte নিতে পারে।</li>
+      </ul></div></div>
+    </div>
+    <div class="q" data-s="3" data-cap="Q4: fast retransmit কী? উদাহরণ সহ।">
+      <div class="qn">Q4</div>
+      <div class="qt">Fast retransmit কী? উদাহরণ দিয়ে বোঝাও।</div>
+      <button>Show answer</button>
+      <div class="ans"><div><ul>
+        <li>Sender <b>একই ACK number-এর 3টা duplicate ACK</b> (মোট 4টা একই ACK) পেলে, timeout-এর <b>আগেই</b> সবচেয়ে পুরনো unACKed segment আবার পাঠায়।</li>
+        <li><b>উদাহরণ:</b> Seq=100 হারালো; Seq=120, 135, 141 পৌঁছালে B প্রতিবার ACK=100 দেয়। 3 duplicate ACK দেখে A Seq=100 আবার পাঠায়, তারপর cumulative ACK=157।</li>
+      </ul></div></div>
+    </div>
+    <div class="q" data-s="4" data-cap="Q5: flow control কীভাবে কাজ করে?">
+      <div class="qn">Q5</div>
+      <div class="qt">TCP-তে flow control কীভাবে কাজ করে? diagram সহ বোঝাও।</div>
+      <button>Show answer</button>
+      <div class="ans"><div><ul>
+        <li>Receiver-এর <b>RcvBuffer</b> আছে; <b>rwnd = RcvBuffer − [LastByteRcvd − LastByteRead]</b>।</li>
+        <li>Receiver প্রতিটা segment-এর <b>header-এ rwnd</b> জানায়।</li>
+        <li>Sender <b>LastByteSent − LastByteAcked ≤ rwnd</b> রাখে — buffer overflow হয় না।</li>
+        <li>Diagram: buffer bar = [buffered data | rwnd free space] (flow-idea slide দেখো)।</li>
+      </ul></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 21 ============ -->
+<section id="practice-2" data-part="Part 4 · Practice" data-cap="Study guide · Knowledge Test #3 (Q6) ও Exercise 2, 3, 4।">
+  <div class="kicker">Study guide · Knowledge Test #3 &amp; Exercises</div>
+  <h2>Practice questions (2/3)</h2>
+  <div class="qa">
+    <div class="q" data-s="1" data-cap="Q6: connection শুরু ও শেষ।">
+      <div class="qn">Q6</div>
+      <div class="qt">TCP-তে connection কীভাবে establish ও close হয়?</div>
+      <button>Show answer</button>
+      <div class="ans"><div><ul>
+        <li><b>Establish (3-way):</b> client SYN (seq=x) → server SYNACK (seq=y, ACK=x+1) → client ACK (ACK=y+1)।</li>
+        <li><b>Close:</b> client FIN → server ACK → server FIN → client ACK; client <b>TIMED_WAIT</b> (2 × max segment lifetime) তারপর CLOSED।</li>
+      </ul></div></div>
+    </div>
+    <div class="q" data-s="2" data-cap="Exercise 2: SendBase, window ও MSS-এর হিসাব।">
+      <div class="qn">Ex 2</div>
+      <div class="qt">SendBase = 328। শেষ পাঠানো seq = 950, 500 byte data। ACK = 350, window = 3000, MSS = 512। (a) নতুন SendBase? (b) নিশ্চিতভাবে পাঠানো যায় এমন শেষ byte? (c) পরের byte?</div>
+      <button>Show answer</button>
+      <div class="ans"><div><ul>
+        <li><b>(a)</b> ACK=350 &gt; 328 ⇒ নতুন <b>SendBase = 350</b>।</li>
+        <li><b>(b)</b> window 3000 ⇒ শেষ byte = 350 + 3000 − 1 = <b>3349</b>।</li>
+        <li><b>(c)</b> শেষ পাঠানো segment 950–1449 ⇒ পরের byte = <b>1450</b>।</li>
+        <li class="tip">(এটা আমার করা সমাধান — study guide-এ উত্তর দেওয়া নেই।)</li>
+      </ul></div></div>
+    </div>
+    <div class="q" data-s="3" data-cap="Exercise 3: দুটো back-to-back segment।">
+      <div class="qn">Ex 3</div>
+      <div class="qt">A পরপর দুটো segment পাঠায় (seq 300, 150 byte) আর (পরেরটা 100 byte)। (b) প্রথমটা হারালে, দ্বিতীয়টা পৌঁছালে B-র ACK? (c) প্রথম ACK হারালো, দ্বিতীয় ACK timeout-এর পরে এলো — retransmit-এর seq ও তার ACK?</div>
+      <button>Show answer</button>
+      <div class="ans"><div><ul>
+        <li><b>(b)</b> B এখনো seq 300 চায় ⇒ <b>duplicate ACK = 300</b>।</li>
+        <li><b>(c)</b> timeout-এ A <b>প্রথম segment (seq = 300)</b> আবার পাঠায়; B duplicate চিনে ACK দেয় — সেটা cumulative: দ্বিতীয় segment-সহ সব পাওয়া ⇒ ACK = দ্বিতীয় segment-এর শেষের পরের byte (450 + 100 = <b>550</b>)।</li>
+        <li class="tip">লক্ষ্য করো: guide-এ দ্বিতীয় segment-এর seq 550 লেখা, কিন্তু 300 + 150 = 450 হওয়ার কথা। আমি 450 ধরেছি; guide-এর সংখ্যা ধরলে ফাঁক থাকে ও উত্তর ভিন্ন হবে। (আমার করা সমাধান)</li>
+      </ul></div></div>
+    </div>
+    <div class="q" data-s="4" data-cap="Exercise 4: handshake-এর x, y, z।">
+      <div class="qn">Ex 4</div>
+      <div class="qt">A → B: SYN (seq=1234)। B → A: SYN (seq=5678, ACK=x)। A → B: ??? (seq=y, ACK=z)। x, y, z কত?</div>
+      <button>Show answer</button>
+      <div class="ans"><div><ul>
+        <li><b>x = 1235</b> (1234 + 1)।</li>
+        <li>তৃতীয় segment হলো ACK: <b>y = 1235</b> (A-র পরের seq), <b>z = 5679</b> (5678 + 1)।</li>
+        <li class="tip">(আমার করা সমাধান — guide-এ উত্তর নেই।)</li>
+      </ul></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 22 ============ -->
+<section id="practice-3" data-part="Part 4 · Practice" data-cap="Study guide · Knowledge Test #3 Q3 ও Q1-এর বাকি অংশ।">
+  <div class="kicker">Study guide · Knowledge Test #3</div>
+  <h2>Practice questions (3/3)</h2>
+  <div class="qa">
+    <div class="q" data-s="1" data-cap="Q3(a)-(c): seq # ও ACK # — worked example slide দেখো।">
+      <div class="qn">Q3</div>
+      <div class="qt">B আগেই 248 পর্যন্ত byte পেয়েছে। A পরপর 40 ও 60 byte-এর দুটো segment পাঠায়; প্রথমটার seq = 249, ports 503 → 80। দ্বিতীয় segment-এর seq? ACK(প্রথম আগে এলে)? ACK(দ্বিতীয় আগে এলে)?</div>
+      <button>Show answer</button>
+      <div class="ans"><div><ul>
+        <li>দ্বিতীয় segment: <b>seq = 289</b>, source 503, destination 80।</li>
+        <li>প্রথম আগে এলে: <b>ACK = 289</b>, source 80, destination 503।</li>
+        <li>দ্বিতীয় আগে এলে: <b>ACK = 249</b> (gap — B এখনো 249 চায়)।</li>
+      </ul></div></div>
+    </div>
+    <div class="q" data-s="2" data-cap="Q3(d): timing diagram।">
+      <div class="qn">Q3d</div>
+      <div class="qt">দুটো segment in-order এলো, প্রথম ACK হারালো, দ্বিতীয় ACK timeout-এর আগে এলো। কী কী segment যাবে?</div>
+      <button>Show answer</button>
+      <div class="ans"><div><ul>
+        <li>A: seq=249 (40 B), seq=289 (60 B)। B: ACK=289 (<b>হারালো</b>), ACK=349।</li>
+        <li>ACK=349 timeout-এর আগে আসে ও cumulative — তাই <b>কোনো retransmission নেই</b>। (Scenario 3-এর মতো।)</li>
+      </ul></div></div>
+    </div>
+  </div>
+</section>
+
+</div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+<script src="../../shared/course.js"></script>
+<script src="../../shared/diagrams.js"></script>
+<script src="../../shared/deck.js"></script>
+<script>Deck.start({ cls: 16 });</script>
+</body>
+</html>

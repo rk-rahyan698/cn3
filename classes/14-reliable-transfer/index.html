@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Class 14 — Reliable Data Transfer (rdt 1.0 → 3.0)</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css">
+<link rel="stylesheet" href="../../shared/theme.css">
+</head>
+<body>
+<div class="reveal"><div class="slides">
+
+<!-- ============ 01 TITLE ============ -->
+<section id="title" class="dark" data-background-color="#1a1a1a" data-cap="Class 14 শুরু — → বা Space চাপো পরের ধাপের জন্য।">
+  <div class="tgrid">
+    <div>
+      <div class="kicker">CSE 323 · Chapter 3 · Class 14</div>
+      <h1>Reliable<br>Data Transfer</h1>
+      <div class="rule"></div>
+      <div class="sub">rdt 1.0 → rdt 2.0 → 2.1 → 2.2 → 3.0 · stop-and-wait</div>
+      <div class="learn"><span class="lk">আজ শিখবো</span>
+        Unreliable channel-এর উপর reliable service কীভাবে বানায়<br>
+        ধাপে ধাপে protocol: bit error → ACK/NAK → seq # → timer<br>
+        Stop-and-wait কেন ধীর — utilization হিসাব
+      </div>
+      <div class="course">Computer Networking: A Top-Down Approach · Class slides 28–55<br>→ / Space: পরের ধাপ · ←: আগের ধাপ · M: সব slide · R: আবার দেখাও</div>
+    </div>
+    <div class="tl" data-fill></div>
+  </div>
+</section>
+
+<!-- ============ 02 PART 1 ============ -->
+<section id="part-1" class="dark divider" data-background-color="#1a1a1a" data-part="Part 1 · Principles" data-cap="Part 1: reliable data transfer-এর মূল ধারণা।">
+  <div class="kicker">Part 1</div>
+  <h1>Principles of reliable data transfer</h1>
+  <div class="rule"></div>
+  <ol class="plist"></ol>
+</section>
+
+<!-- ============ 03 ============ -->
+<section id="rdt-service" data-part="Part 1 · Principles" data-cap="Application ভাবে একটা reliable channel আছে — কিন্তু আসলে কী হচ্ছে দেখি।">
+  <div class="kicker">Class 14 · Principles of rdt</div>
+  <h2>Reliable service: যা দেখা যায় আর যা আসলে হয়</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="Reliable service abstraction: sending process ভাবে data একটা reliable channel দিয়ে যাচ্ছে — receiving process ঠিকঠাক data পায়।"><b>Abstraction:</b> app দেখে reliable channel</li>
+      <li data-s="2" data-cap="Reliable service implementation: transport layer-এ sender-side ও receiver-side-এ reliable data transfer protocol (rdt) চলে।"><b>Implementation:</b> sender-side ও receiver-side rdt</li>
+      <li data-s="3" data-cap="নিচে network layer-এর channel unreliable। rdt protocol-এর কাজ: এর উপর দিয়েই reliable service বানানো।"><b>নিচে:</b> unreliable channel (network)</li>
+    </ul>
+    <div class="dia">
+      <svg viewBox="0 0 600 360">
+        <g data-s="1">
+          <rect x="20" y="24" width="130" height="46" rx="8" class="o"/><text x="85" y="44" text-anchor="middle" class="b">sending</text><text x="85" y="60" text-anchor="middle" class="b">process</text>
+          <rect x="450" y="24" width="130" height="46" rx="8" class="o"/><text x="515" y="44" text-anchor="middle" class="b">receiving</text><text x="515" y="60" text-anchor="middle" class="b">process</text>
+          <path d="M150,47 H450" fill="none" stroke="#4a7c4e" stroke-width="16" stroke-linecap="round" opacity=".28"/>
+          <path class="draw" pathLength="1" d="M150,47 H442" fill="none" stroke="#4a7c4e" stroke-width="2.2" marker-end="url(#ahB)"/>
+          <text x="300" y="30" text-anchor="middle" class="mi b tG">reliable channel</text>
+          <text x="300" y="68" text-anchor="middle" class="m">reliable service abstraction</text>
+        </g>
+        <g data-s="2">
+          <path class="lg dash" d="M20,120 H580"/>
+          <text x="300" y="114" text-anchor="middle" class="m">application</text><text x="300" y="136" text-anchor="middle" class="m">transport</text>
+          <path class="ln" d="M85,70 V160 M515,160 V70" marker-end="url(#ah)"/>
+          <text x="95" y="108" class="m">data</text><text x="525" y="108" class="m">data</text>
+          <rect x="20" y="160" width="130" height="70" rx="8" class="dk"/>
+          <text x="85" y="190" text-anchor="middle" class="b w">sender-side of</text><text x="85" y="206" text-anchor="middle" class="b w">rdt protocol</text>
+          <rect x="450" y="160" width="130" height="70" rx="8" class="dk"/>
+          <text x="515" y="190" text-anchor="middle" class="b w">receiver-side of</text><text x="515" y="206" text-anchor="middle" class="b w">rdt protocol</text>
+          <text x="300" y="260" text-anchor="middle" class="m">reliable service implementation</text>
+        </g>
+        <g data-s="3">
+          <path class="lR draw dash" pathLength="1" d="M150,195 H450" marker-end="url(#ahR)" style="stroke-dasharray:none"/>
+          <path d="M150,195 H450" fill="none" stroke="#b4533f" stroke-width="14" stroke-linecap="round" opacity=".14"/>
+          <text x="300" y="184" text-anchor="middle" class="mi b tR">unreliable channel</text>
+          <text x="300" y="214" text-anchor="middle" class="m">(network layer)</text>
+          <rect class="red-o" x="14" y="154" width="572" height="82" rx="10" style="stroke-dasharray:6 5;stroke-width:1.5"/>
+          <text x="300" y="300" text-anchor="middle" class="b">rdt-এর কাজ: unreliable-এর উপর reliable বানানো</text>
+        </g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 04 ============ -->
+<section id="rdt-channel" data-part="Part 1 · Principles" data-cap="Protocol কতটা জটিল হবে — সেটা নির্ভর করে নিচের channel-এর উপর।">
+  <div class="kicker">Class 14 · Principles of rdt</div>
+  <h2>Channel যত খারাপ, protocol তত জটিল</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="Unreliable channel data lose করতে পারে, corrupt করতে পারে, reorder করতে পারে — এই তিনটাই ভাবতে হয়।"><b>Channel:</b> lose · corrupt · reorder</li>
+      <li data-s="2" data-cap="Reliable data transfer protocol-এর complexity (strongly) নির্ভর করে unreliable channel-এর বৈশিষ্ট্যের উপর। আজ আমরা rdt1.0 থেকে rdt3.0 পর্যন্ত যাবো।"><b>Complexity:</b> channel-এর উপর নির্ভর করে</li>
+      <li data-s="3" data-cap="Sender আর receiver একে অপরের “state” জানে না — যেমন message পৌঁছেছে কিনা। জানতে হলে message পাঠিয়েই জানতে হবে।"><b>State:</b> একে অপরেরটা জানে না</li>
+    </ul>
+    <div class="dia">
+      <svg viewBox="0 0 600 360">
+        <g data-s="1">
+          <rect x="20" y="20" width="100" height="44" rx="8" class="o"/><text x="70" y="47" text-anchor="middle" class="b">Sender</text>
+          <rect x="480" y="20" width="100" height="44" rx="8" class="o"/><text x="530" y="47" text-anchor="middle" class="b">Receiver</text>
+          <path class="lg dash" d="M120,42 H480" style="stroke-width:2"/>
+          <text x="300" y="34" text-anchor="middle" class="m">unreliable channel</text>
+          <g><rect x="150" y="76" width="86" height="30" rx="15" class="oR"/><text x="193" y="96" text-anchor="middle" class="mi b tR">✕ lose</text></g>
+          <g><rect x="257" y="76" width="86" height="30" rx="15" class="oR"/><text x="300" y="96" text-anchor="middle" class="mi b tR">1→0 corrupt</text></g>
+          <g><rect x="364" y="76" width="86" height="30" rx="15" class="oR"/><text x="407" y="96" text-anchor="middle" class="mi b tR">2 1 reorder</text></g>
+        </g>
+        <g data-s="2">
+          <path class="axis" d="M50,200 H550" marker-end="url(#ah)"/>
+          <text x="50" y="164" class="m">simple</text><text x="550" y="164" text-anchor="end" class="m">complex</text>
+          <circle cx="90" cy="200" r="6" fill="#4a7c4e"/><text x="90" y="224" text-anchor="middle" class="mi b">rdt1.0</text><text x="90" y="240" text-anchor="middle" class="m">reliable channel</text>
+          <circle cx="260" cy="200" r="6" fill="#3b6ea5"/><text x="260" y="224" text-anchor="middle" class="mi b">rdt2.x</text><text x="260" y="240" text-anchor="middle" class="m">bit errors</text>
+          <circle cx="430" cy="200" r="6" fill="#b4533f"/><text x="430" y="224" text-anchor="middle" class="mi b">rdt3.0</text><text x="430" y="240" text-anchor="middle" class="m">errors + loss</text>
+        </g>
+        <g data-s="3">
+          <rect x="20" y="276" width="100" height="44" rx="8" class="o"/><text x="70" y="303" text-anchor="middle" class="b">Sender</text>
+          <rect x="480" y="276" width="100" height="44" rx="8" class="o"/><text x="530" y="303" text-anchor="middle" class="b">Receiver</text>
+          <path class="lg dash" d="M120,298 H480"/>
+          <text x="300" y="290" text-anchor="middle" class="mi b tB">পৌঁছেছে কি? ?</text>
+          <text x="300" y="324" text-anchor="middle" class="m">state জানা যায় শুধু message দিয়ে</text>
+        </g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 05 ============ -->
+<section id="rdt-interfaces" data-part="Part 1 · Principles" data-cap="rdt-এর চারটা function — কে কাকে call করে।">
+  <div class="kicker">Class 14 · Principles of rdt</div>
+  <h2>rdt protocol: interfaces</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="rdt_send(): উপর থেকে (যেমন app) call হয়। receiver-এর upper layer-এ পৌঁছানোর data দেওয়া হয়।"><b>rdt_send():</b> app → rdt (data দেয়)</li>
+      <li data-s="2" data-cap="udt_send(): rdt নিজে call করে — unreliable channel দিয়ে receiver-এর কাছে packet পাঠানোর জন্য।"><b>udt_send():</b> rdt → channel (packet পাঠায়)</li>
+      <li data-s="3" data-cap="rdt_rcv(): receiver-side-এ channel থেকে packet পৌঁছালে call হয়।"><b>rdt_rcv():</b> packet পৌঁছালে call হয়</li>
+      <li data-s="4" data-cap="deliver_data(): rdt call করে upper layer-কে data পৌঁছে দেওয়ার জন্য।"><b>deliver_data():</b> rdt → upper layer</li>
+      <li data-s="5" data-cap="Channel দিয়ে দুই দিকেই packet যায় (bi-directional) — data এক দিকে, কিন্তু control info ফিরতি দিকেও।"><b>দুই দিকে:</b> data →, control ←</li>
+    </ul>
+    <div class="dia">
+      <svg viewBox="0 0 600 340">
+        <text x="110" y="26" text-anchor="middle" class="m">sending process</text>
+        <text x="490" y="26" text-anchor="middle" class="m">receiving process</text>
+        <rect x="30" y="120" width="160" height="110" rx="8" class="dk"/>
+        <text x="110" y="168" text-anchor="middle" class="b w">sender-side</text><text x="110" y="186" text-anchor="middle" class="b w">rdt protocol</text>
+        <rect x="410" y="120" width="160" height="110" rx="8" class="dk"/>
+        <text x="490" y="168" text-anchor="middle" class="b w">receiver-side</text><text x="490" y="186" text-anchor="middle" class="b w">rdt protocol</text>
+        <text x="300" y="248" text-anchor="middle" class="m">unreliable channel</text>
+        <g data-s="1"><path class="lB draw" pathLength="1" d="M110,36 V118" marker-end="url(#ahB)"/><text x="122" y="80" class="mi b tB">rdt_send()</text><text x="122" y="95" class="m">data</text></g>
+        <g data-s="2">
+          <path class="lB draw" pathLength="1" d="M192,160 H408" marker-end="url(#ahB)"/>
+          <text x="300" y="148" text-anchor="middle" class="mi b tB">udt_send()</text>
+          <rect x="262" y="164" width="30" height="20" rx="3" class="pkt"/><rect x="294" y="164" width="44" height="20" rx="3" class="o"/>
+          <text x="277" y="178" text-anchor="middle" class="mi" style="font-size:9.5px">hdr</text><text x="316" y="178" text-anchor="middle" class="mi" style="font-size:9.5px">data</text>
+          <text x="300" y="204" text-anchor="middle" class="m">packet</text>
+          <circle class="dot" r="6"><animateMotion dur="1s" fill="freeze" begin="indefinite" path="M192,160 H408"/></circle>
+        </g>
+        <rect data-s="3" class="red-o ptr" x="404" y="134" width="12" height="52" rx="4"/>
+        <text data-s="3" x="400" y="112" text-anchor="end" class="mi b tB">rdt_rcv()</text><text data-s="3" x="400" y="126" text-anchor="end" class="m">packet পৌঁছালে</text>
+        <g data-s="4"><path class="lB draw" pathLength="1" d="M490,118 V36" marker-end="url(#ahB)"/><text x="360" y="80" class="mi b tB">deliver_data()</text><text x="502" y="95" class="m">data</text></g>
+        <g data-s="5">
+          <path class="lg draw dash" pathLength="1" d="M408,210 H192" marker-end="url(#ahg)"/>
+          <text x="300" y="228" text-anchor="middle" class="mi tR b">control info (ACK …)</text>
+          <circle class="dot" r="6"><animateMotion dur="1s" fill="freeze" begin="indefinite" path="M408,210 H192"/></circle>
+        </g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 06 ============ -->
+<section id="rdt-fsm" data-part="Part 1 · Principles" data-cap="Sender ও receiver-কে ধাপে ধাপে বানাবো — FSM দিয়ে লিখবো।">
+  <div class="kicker">Class 14 · Getting started</div>
+  <h2>Protocol বানাবো ধাপে ধাপে, FSM দিয়ে</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="আমরা incrementally sender-side ও receiver-side reliable data transfer protocol (rdt) develop করবো।"><b>Incremental:</b> ছোট ধাপে বাড়াবো</li>
+      <li data-s="2" data-cap="শুধু unidirectional data transfer ধরবো — data এক দিকে যায়। কিন্তু control info দুই দিকেই চলবে!"><b>Unidirectional:</b> data এক দিকে, control দুই দিকে</li>
+      <li data-s="3" data-cap="Sender আর receiver-কে specify করতে finite state machine (FSM) ব্যবহার করবো। দুইটা state দেখাচ্ছি।"><b>FSM:</b> state + event + actions</li>
+      <li data-s="4" data-cap="Event একটা transition ঘটায়, আর transition-এ কিছু actions নেওয়া হয়। এক state-এ থাকলে next state uniquely ঠিক হয় next event দিয়ে।"><b>Transition:</b> event / actions</li>
+    </ul>
+    <div class="dia">
+      <svg viewBox="0 0 600 340">
+        <g data-s="2">
+          <rect x="20" y="24" width="100" height="40" rx="8" class="o"/><text x="70" y="49" text-anchor="middle" class="b">sender</text>
+          <rect x="480" y="24" width="100" height="40" rx="8" class="o"/><text x="530" y="49" text-anchor="middle" class="b">receiver</text>
+          <path class="lB draw" pathLength="1" d="M122,38 H478" marker-end="url(#ahB)"/><text x="300" y="30" text-anchor="middle" class="mi b tB">data →</text>
+          <path class="lg draw dash" pathLength="1" d="M478,56 H122" marker-end="url(#ahg)"/><text x="300" y="76" text-anchor="middle" class="m">← control info (ACK / NAK)</text>
+        </g>
+        <g data-s="3">
+          <rect x="60" y="180" width="140" height="56" rx="28" class="o"/><text x="130" y="205" text-anchor="middle" class="b">state</text><text x="130" y="222" text-anchor="middle" class="mi">1</text>
+          <rect x="400" y="180" width="140" height="56" rx="28" class="o"/><text x="470" y="205" text-anchor="middle" class="b">state</text><text x="470" y="222" text-anchor="middle" class="mi">2</text>
+        </g>
+        <g data-s="4">
+          <path class="ln draw" pathLength="1" d="M202,208 H398" marker-end="url(#ah)"/>
+          <text x="300" y="184" text-anchor="middle" class="mi b tB">event</text><text x="300" y="198" text-anchor="middle" class="m">causing state transition</text>
+          <path class="lg" d="M250,208 H350" style="stroke-width:0"/>
+          <text x="300" y="228" text-anchor="middle" class="mi b tR">actions</text><text x="300" y="242" text-anchor="middle" class="m">taken on state transition</text>
+        </g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 07 PART 2 ============ -->
+<section id="part-2" class="dark divider" data-background-color="#1a1a1a" data-part="Part 2 · rdt 1.0 → 2.2" data-cap="Part 2: channel যত খারাপ হয়, protocol তত বাড়ে — rdt1.0 থেকে rdt2.2।">
+  <div class="kicker">Part 2</div>
+  <h1>rdt 1.0 → 2.2</h1>
+  <div class="rule"></div>
+  <ol class="plist"></ol>
+</section>
+
+<!-- ============ 08 ============ -->
+<section id="rdt1" data-part="Part 2 · rdt 1.0 → 2.2" data-cap="সবচেয়ে সহজ ধাপ: channel-ই reliable।">
+  <div class="kicker">Class 14 · rdt1.0</div>
+  <h2>rdt1.0: reliable channel-এর উপর reliable transfer</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="Underlying channel perfectly reliable: no bit errors, no loss of packets।"><b>Assumption:</b> channel একদম reliable</li>
+      <li data-s="2" data-cap="Sender আর receiver-এর আলাদা FSM — দুটোরই মাত্র একটা করে state।"><b>Separate FSMs:</b> sender ও receiver</li>
+      <li data-s="3" data-cap="Sender: app থেকে data নেয়, packet = make_pkt(data) বানায়, udt_send(packet) দিয়ে channel-এ পাঠায়।"><b>Sender:</b> data → packet → channel</li>
+      <li data-s="4" data-cap="Receiver: channel থেকে packet পায়, extract করে data বের করে, deliver_data(data) দিয়ে upper layer-এ দেয়।"><b>Receiver:</b> packet → data → upper layer</li>
+    </ul>
+    <div class="dia">
+      <fsm w="540" h="300">
+        <lb x="150" y="40" l="sender" c="b" s="2"/>
+        <lb x="400" y="40" l="receiver" c="b" s="2"/>
+        <st id="a" x="150" y="215" l="Wait for call|from above" w="150" h="50" init s="2"/>
+        <st id="b" x="400" y="215" l="Wait for call|from below" w="150" h="50" init s="2"/>
+        <ed from="a" to="a" loop="t" l="rdt_send(data)|-|packet = make_pkt(data)|udt_send(packet)" c="b" s="3"/>
+        <ed from="b" to="b" loop="t" l="rdt_rcv(packet)|-|extract(packet, data)|deliver_data(data)" c="b" s="4"/>
+      </fsm>
+      <div class="note" data-s="1" style="text-align:center">channel: ✓ no bit errors · ✓ no packet loss</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 09 ============ -->
+<section id="rdt2-idea" data-part="Part 2 · rdt 1.0 → 2.2" data-cap="এবার channel-এ bit error হতে পারে।">
+  <div class="kicker">Class 14 · rdt2.0</div>
+  <h2>rdt2.0: bit error-ওয়ালা channel</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="Underlying channel packet-এর bit flip করতে পারে। Error ধরতে checksum (যেমন Internet checksum) ব্যবহার করি — Class 13-এ দেখেছি।"><b>Bit errors:</b> checksum দিয়ে ধরা যায়</li>
+      <li data-s="2" data-cap="আসল প্রশ্ন: error ধরা পড়লে recover করবো কীভাবে? ভাবো তো — কথা বলার সময় ভুল শুনলে মানুষ কী করে?"><b>প্রশ্ন:</b> recover করবো কীভাবে?</li>
+      <li data-s="3" data-cap="ACK: receiver explicitly বলে packet ঠিকমতো পেয়েছে। NAK: receiver explicitly বলে packet-এ error ছিল।"><b>ACK / NAK:</b> receiver explicitly জানায়</li>
+      <li data-s="4" data-cap="NAK পেলে sender packet আবার পাঠায় (retransmit)।"><b>Retransmit:</b> NAK পেলে আবার পাঠায়</li>
+      <li data-s="5" data-cap="Stop and wait: sender একটা packet পাঠায়, তারপর receiver-এর response-এর জন্য অপেক্ষা করে।"><b>Stop-and-wait:</b> একটা পাঠিয়ে অপেক্ষা</li>
+    </ul>
+    <div class="dia">
+      <seq hosts="Sender|Receiver" w="600" ml="130" mr="130" rowh="36">
+        <msg f="0" t="1" y="0" dy="1" l="pkt" hl s="1"/>
+        <note h="1" y="1" l="checksum|কাজ করে:|error ধরা পড়ে" c="r" s="1"/>
+        <note h="0" y="1.5" l="?|কী করবো" c="r" s="2"/>
+        <msg f="1" t="0" y="1.3" dy="1" l="NAK" k="a" hl s="3"/>
+        <msg f="0" t="1" y="2.6" dy="1" l="pkt (আবার)" s="4"/>
+        <msg f="1" t="0" y="3.9" dy="1" l="ACK" k="a" s="3"/>
+        <brace h="0" y="0" dy="1" l="wait" c="b" side="l" off="60" s="5"/>
+        <brace h="0" y="2.6" dy="2.3" l="wait" c="b" side="l" off="60" s="5"/>
+      </seq>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 10 ============ -->
+<section id="rdt2-fsm" data-part="Part 2 · rdt 1.0 → 2.2" class="" data-cap="rdt2.0-এর sender আর receiver FSM।">
+  <div class="kicker">Class 14 · rdt2.0</div>
+  <h2>rdt2.0: FSM specification</h2>
+  <div class="cols w">
+    <ul class="bul">
+      <li data-s="1" data-cap="Sender: app থেকে data পেলে checksum সহ packet বানিয়ে পাঠায়, তারপর ACK বা NAK-এর জন্য অপেক্ষায় যায়।"><b>Sender:</b> packet পাঠায়, response-এর অপেক্ষা</li>
+      <li data-s="2" data-cap="NAK এলে (বা সেটা corrupt হলে) packet আবার পাঠায়; ACK এলে আবার নতুন data-র অপেক্ষায় ফিরে যায় (Λ = কিছু করে না)।"><b>NAK</b> → retransmit · <b>ACK</b> → পরের data</li>
+      <li data-s="3" data-cap="Receiver: packet corrupt হলে NAK পাঠায়। ঠিক থাকলে data বের করে upper layer-এ দেয় আর ACK পাঠায়।"><b>Receiver:</b> corrupt → NAK · ঠিক → deliver + ACK</li>
+      <li data-s="4" data-cap="লক্ষ করো: receiver-এর state (message ঠিকমতো পেয়েছে কিনা?) sender জানে না, যতক্ষণ না receiver জানায়। এজন্যই আমাদের protocol দরকার!"><b>কেন protocol?</b> state জানাতেই হবে</li>
+    </ul>
+    <div class="dia">
+      <fsm w="700" h="440">
+        <lb x="20" y="22" l="sender" c="b" a="start" s="1"/>
+        <st id="s1" x="170" y="120" l="Wait for call|from above" w="150" h="50" init s="1"/>
+        <st id="s2" x="560" y="120" l="Wait for|ACK or NAK" w="150" h="50" s="1"/>
+        <ed from="s1" to="s2" l="rdt_send(data)|-|sndpkt = make_pkt(data,|checksum)|udt_send(sndpkt)" c="b" s="1"/>
+        <ed from="s2" to="s2" loop="t" l="rdt_rcv(rcvpkt) &amp;&amp;|isNAK(rcvpkt)|-|udt_send(sndpkt)" c="r" s="2"/>
+        <ed from="s2" to="s1" bend="60" l="rdt_rcv(rcvpkt) &amp;&amp; isACK(rcvpkt)|-|Λ" c="g" s="2"/>
+        <lb x="20" y="262" l="receiver" c="b" a="start" s="3"/>
+        <st id="r" x="400" y="350" l="Wait for call|from below" w="150" h="50" init s="3"/>
+        <ed from="r" to="r" loop="l" l="rdt_rcv(rcvpkt) &amp;&amp;|corrupt(rcvpkt)|-|udt_send(NAK)" c="r" s="3"/>
+        <ed from="r" to="r" loop="r" l="rdt_rcv(rcvpkt) &amp;&amp;|notcorrupt(rcvpkt)|-|extract(rcvpkt, data)|deliver_data(data)|udt_send(ACK)" c="b" s="3"/>
+        <lb x="350" y="428" l="sender, receiver-কে জানাতেই হবে — তাই protocol দরকার" c="r" s="4"/>
+      </fsm>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 11 ============ -->
+<section id="rdt2-ok" data-part="Part 2 · rdt 1.0 → 2.2" data-cap="Error না হলে rdt2.0 কীভাবে চলে।">
+  <div class="kicker">Class 14 · rdt2.0</div>
+  <h2>rdt2.0: error না হলে</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="Sender app-এর data নিয়ে checksum সহ packet বানায়, channel-এ পাঠিয়ে ACK/NAK-এর জন্য অপেক্ষায় থাকে।"><b>Send:</b> packet পাঠিয়ে অপেক্ষা</li>
+      <li data-s="2" data-cap="Receiver দেখে packet notcorrupt — তাই data বের করে upper layer-এ দেয় আর ACK পাঠায়।"><b>Receive:</b> notcorrupt → deliver, ACK</li>
+      <li data-s="3" data-cap="Sender ACK পায় (isACK) — কিছু করার নেই (Λ), আবার নতুন data-র জন্য “Wait for call from above” state-এ ফেরে।"><b>Done:</b> ACK পেয়ে পরের data-র অপেক্ষা</li>
+    </ul>
+    <div class="dia">
+      <seq hosts="Sender|Receiver" w="620" ml="150" mr="150" rowh="40">
+        <note h="0" y="0" l="rdt_send(data)|make_pkt, udt_send" side="l" s="1"/>
+        <msg f="0" t="1" y="0" dy="1.2" l="pkt (data, checksum)" s="1"/>
+        <note h="1" y="1.2" l="notcorrupt|deliver_data|udt_send(ACK)" side="r" c="g" s="2"/>
+        <msg f="1" t="0" y="1.4" dy="1.2" l="ACK" k="a" s="2"/>
+        <note h="0" y="2.6" l="isACK → Λ|Wait for call|from above" side="l" c="g" s="3"/>
+      </seq>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 12 ============ -->
+<section id="rdt2-corrupt" data-part="Part 2 · rdt 1.0 → 2.2" data-cap="এবার packet corrupt হলে কী হয়।">
+  <div class="kicker">Class 14 · rdt2.0</div>
+  <h2>rdt2.0: corrupted packet scenario</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="Sender packet পাঠালো, কিন্তু পথে bit flip হয়ে packet corrupt।"><b>Send:</b> packet পথে corrupt</li>
+      <li data-s="2" data-cap="Receiver checksum মিলিয়ে corrupt(rcvpkt) দেখে — udt_send(NAK) করে।"><b>Receiver:</b> corrupt → NAK</li>
+      <li data-s="3" data-cap="Sender isNAK পেয়ে sndpkt আবার পাঠায় (retransmit)।"><b>Sender:</b> NAK → retransmit</li>
+      <li data-s="4" data-cap="এবার packet ঠিকমতো পৌঁছায় — receiver deliver করে ACK পাঠায়, sender ACK পেয়ে পরের data-র অপেক্ষায় যায়।"><b>Recover:</b> ঠিক packet → ACK</li>
+    </ul>
+    <div class="dia">
+      <seq hosts="Sender|Receiver" w="620" ml="150" mr="150" rowh="36">
+        <msg f="0" t="1" y="0" dy="1" l="pkt" hl s="1"/>
+        <note h="1" y="1" l="corrupt(rcvpkt)|udt_send(NAK)" side="r" c="r" s="2"/>
+        <msg f="1" t="0" y="1.2" dy="1" l="NAK" k="a" hl s="2"/>
+        <note h="0" y="2.2" l="isNAK|udt_send(sndpkt)" side="l" c="r" s="3"/>
+        <msg f="0" t="1" y="2.2" dy="1" l="pkt (retransmit)" s="3"/>
+        <note h="1" y="3.2" l="notcorrupt|deliver_data|udt_send(ACK)" side="r" c="g" s="4"/>
+        <msg f="1" t="0" y="3.4" dy="1" l="ACK" k="a" s="4"/>
+      </seq>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 13 ============ -->
+<section id="rdt2-flaw" data-part="Part 2 · rdt 1.0 → 2.2" data-cap="rdt2.0-এ একটা মারাত্মক ফাঁক আছে!">
+  <div class="kicker">Class 14 · rdt2.0 → rdt2.1</div>
+  <h2>rdt2.0-এর fatal flaw!</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="যদি ACK বা NAK নিজেই corrupt হয়? তাহলে sender জানে না receiver-এ কী ঘটেছে!"><b>সমস্যা:</b> ACK/NAK corrupt হলে?</li>
+      <li data-s="2" data-cap="শুধু retransmit করা যায় না — receiver হয়তো প্রথমটা ঠিকই পেয়েছে, তাহলে duplicate packet তৈরি হবে। Receiver বুঝবে না এটা নতুন না পুরোনো।"><b>Retransmit?</b> duplicate হতে পারে</li>
+      <li data-s="3" data-cap="সমাধান: sender প্রতিটা packet-এ sequence number যোগ করে। ACK/NAK corrupt হলে current packet আবার পাঠায়।"><b>Fix:</b> প্রতিটা packet-এ sequence number</li>
+      <li data-s="4" data-cap="Receiver duplicate packet discard করে — upper layer-এ আবার দেয় না। (Stop and wait: sender একটা packet পাঠিয়ে অপেক্ষা করে।)"><b>Receiver:</b> duplicate discard করে</li>
+    </ul>
+    <div class="dia">
+      <seq hosts="Sender|Receiver" w="620" ml="150" mr="150" rowh="36">
+        <msg f="0" t="1" y="0" dy="1" l="pkt (seq 0)" s="1"/>
+        <msg f="1" t="0" y="1.2" dy="1" l="ACK (corrupt!)" k="a" hl s="1"/>
+        <note h="0" y="2.2" l="কী হলো|জানি না ?" side="l" c="r" s="1"/>
+        <msg f="0" t="1" y="2.4" dy="1" l="pkt (seq 0)" s="2"/>
+        <note h="1" y="3.4" l="নতুন নাকি|duplicate ?" side="r" c="r" s="2"/>
+        <note h="0" y="0" l="seq # বসায়" side="l" c="b" s="3"/>
+        <note h="1" y="4.7" l="seq 0 আগেই পেয়েছি|→ duplicate, discard" side="r" c="g" s="4"/>
+        <msg f="1" t="0" y="3.7" dy="1" l="ACK" k="a" s="4"/>
+      </seq>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 14 ============ -->
+<section id="rdt21-sender" data-part="Part 2 · rdt 1.0 → 2.2" data-cap="rdt2.1 sender: seq 0 আর seq 1 — দুই জোড়া state।">
+  <div class="kicker">Class 14 · rdt2.1</div>
+  <h2>rdt2.1: sender, garbled ACK/NAK handle করে</h2>
+  <div class="cols w">
+    <ul class="bul">
+      <li data-s="1" data-cap="Seq 0: app থেকে data এলে make_pkt(0, data, checksum) বানিয়ে পাঠায়, তারপর ACK/NAK 0-এর জন্য অপেক্ষা।"><b>Seq 0:</b> packet 0 পাঠায়</li>
+      <li data-s="2" data-cap="ACK/NAK corrupt হলে অথবা NAK হলে sndpkt আবার পাঠায়।"><b>Corrupt / NAK:</b> retransmit</li>
+      <li data-s="3" data-cap="ACK ঠিকমতো এলে (notcorrupt && isACK) — এবার seq 1-এর পালা: “Wait for call 1 from above”।"><b>ACK ok:</b> seq 1-এ যায়</li>
+      <li data-s="4" data-cap="Seq 1-এর জন্য ঠিক একই — আর ACK পেলে আবার seq 0-তে ফেরে। মোট চারটা state।"><b>Seq 1:</b> একই কাজ, আবার 0-তে ফেরে</li>
+    </ul>
+    <div class="dia">
+      <fsm w="720" h="490">
+        <st id="a" x="200" y="150" l="Wait for call 0|from above" w="150" h="50" init s="1"/>
+        <st id="b" x="560" y="150" l="Wait for|ACK or NAK 0" w="150" h="50" s="1"/>
+        <ed from="a" to="b" l="rdt_send(data)|-|sndpkt = make_pkt(0,|data, checksum)|udt_send(sndpkt)" c="b" s="1"/>
+        <ed from="b" to="b" loop="t" l="rdt_rcv(rcvpkt) &amp;&amp;|(corrupt(rcvpkt) or|isNAK(rcvpkt))|-|udt_send(sndpkt)" c="r" s="2"/>
+        <st id="c" x="560" y="370" l="Wait for call 1|from above" w="150" h="50" s="3"/>
+        <ed from="b" to="c" l="rdt_rcv(rcvpkt) &amp;&amp;|notcorrupt(rcvpkt) &amp;&amp;|isACK(rcvpkt)|-|Λ" c="g" s="3"/>
+        <st id="d" x="200" y="370" l="Wait for|ACK or NAK 1" w="150" h="50" s="4"/>
+        <ed from="c" to="d" l="rdt_send(data)|-|sndpkt = make_pkt(1,|data, checksum)|udt_send(sndpkt)" c="b" s="4"/>
+        <ed from="d" to="d" loop="b" l="rdt_rcv(rcvpkt) &amp;&amp;|(corrupt(rcvpkt) or|isNAK(rcvpkt))|-|udt_send(sndpkt)" c="r" s="4"/>
+        <ed from="d" to="a" l="rdt_rcv(rcvpkt) &amp;&amp;|notcorrupt(rcvpkt) &amp;&amp;|isACK(rcvpkt)|-|Λ" c="g" s="4"/>
+      </fsm>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 15 ============ -->
+<section id="rdt21-receiver" data-part="Part 2 · rdt 1.0 → 2.2" data-cap="rdt2.1 receiver: কোন seq # expected সেটা state-এ মনে রাখে।">
+  <div class="kicker">Class 14 · rdt2.1</div>
+  <h2>rdt2.1: receiver, garbled ACK/NAK handle করে</h2>
+  <div class="cols w">
+    <ul class="bul">
+      <li data-s="1" data-cap="Receiver-এর দুইটা state: “Wait for 0 from below” আর “Wait for 1 from below”। State-ই মনে রাখে কোন seq # আসার কথা।"><b>State:</b> 0 না 1 expected</li>
+      <li data-s="2" data-cap="Expected seq # সহ ঠিক packet এলে: data extract করে deliver করে, ACK পাঠায়, আর অন্য state-এ যায়।"><b>Expected seq #:</b> deliver + ACK, state বদলায়</li>
+      <li data-s="3" data-cap="Packet corrupt হলে NAK পাঠায়।"><b>Corrupt:</b> NAK</li>
+      <li data-s="4" data-cap="ভুল seq # এলে (আগেরটার duplicate) — deliver করে না, শুধু ACK আবার পাঠায়।"><b>Duplicate:</b> ACK পাঠায়, deliver করে না</li>
+    </ul>
+    <div class="dia">
+      <fsm w="740" h="420">
+        <st id="r0" x="180" y="235" l="Wait for 0|from below" w="150" h="50" init s="1"/>
+        <st id="r1" x="560" y="235" l="Wait for 1|from below" w="150" h="50" s="1"/>
+        <ed from="r0" to="r1" bend="46" l="rdt_rcv(rcvpkt) &amp;&amp;|notcorrupt(rcvpkt) &amp;&amp;|has_seq0(rcvpkt)|-|extract(rcvpkt, data)|deliver_data(data)|sndpkt = make_pkt(ACK,|chksum)|udt_send(sndpkt)" c="b" s="2"/>
+        <ed from="r1" to="r0" bend="46" l="rdt_rcv(rcvpkt) &amp;&amp;|notcorrupt(rcvpkt) &amp;&amp;|has_seq1(rcvpkt)|-|extract(rcvpkt, data)|deliver_data(data)|sndpkt = make_pkt(ACK,|chksum)|udt_send(sndpkt)" c="b" s="2"/>
+        <ed from="r0" to="r0" loop="t" l="rdt_rcv(rcvpkt) &amp;&amp;|corrupt(rcvpkt)|-|sndpkt = make_pkt(NAK,|chksum)|udt_send(sndpkt)" c="r" s="3"/>
+        <ed from="r1" to="r1" loop="t" l="rdt_rcv(rcvpkt) &amp;&amp;|corrupt(rcvpkt)|-|sndpkt = make_pkt(NAK,|chksum)|udt_send(sndpkt)" c="r" s="3"/>
+        <ed from="r0" to="r0" loop="b" l="rdt_rcv(rcvpkt) &amp;&amp;|notcorrupt(rcvpkt) &amp;&amp;|has_seq1(rcvpkt)|-|sndpkt = make_pkt(ACK,|chksum)|udt_send(sndpkt)" c="g" s="4"/>
+        <ed from="r1" to="r1" loop="b" l="rdt_rcv(rcvpkt) &amp;&amp;|notcorrupt(rcvpkt) &amp;&amp;|has_seq0(rcvpkt)|-|sndpkt = make_pkt(ACK,|chksum)|udt_send(sndpkt)" c="g" s="4"/>
+      </fsm>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 16 ============ -->
+<section id="rdt21-discussion" data-part="Part 2 · rdt 1.0 → 2.2" data-cap="rdt2.1: sender আর receiver-এর কী কী বাড়লো।">
+  <div class="kicker">Class 14 · rdt2.1</div>
+  <h2>rdt2.1: discussion</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="Sender packet-এ seq # যোগ করে। দুইটা seq # (0, 1) যথেষ্ট — কেন? কারণ stop-and-wait: একসময়ে একটাই packet in-flight, তাই নতুন আর retransmit আলাদা করতে ১ bit-ই চলে।"><b>Seq #:</b> 0, 1 যথেষ্ট — কেন?</li>
+      <li data-s="2" data-cap="Sender-কে check করতে হয় ACK/NAK corrupt কিনা। State দ্বিগুণ হয়, কারণ “expected pkt-এর seq # 0 নাকি 1” সেটা মনে রাখতে হয়।"><b>Sender:</b> ACK/NAK check · state দ্বিগুণ</li>
+      <li data-s="3" data-cap="Receiver-কে check করতে হয় packet duplicate কিনা। State জানায় 0 expected নাকি 1।"><b>Receiver:</b> duplicate check</li>
+      <li data-s="4" data-cap="মনে রাখো: receiver জানতে পারে না তার শেষ ACK/NAK sender ঠিকমতো পেয়েছে কিনা।"><b>সীমা:</b> শেষ ACK/NAK পৌঁছেছে কিনা জানে না</li>
+    </ul>
+    <div class="dia">
+      <svg viewBox="0 0 600 120" data-s="1">
+        <text x="20" y="22" class="m">stop-and-wait: এক সময়ে একটাই packet in-flight</text>
+        <g><rect x="20" y="40" width="120" height="40" rx="8" class="oB"/><text x="80" y="65" text-anchor="middle" class="mi b">pkt seq 0</text></g>
+        <g><rect x="170" y="40" width="120" height="40" rx="8" class="oR"/><text x="230" y="65" text-anchor="middle" class="mi b">pkt seq 1</text></g>
+        <g><rect x="320" y="40" width="120" height="40" rx="8" class="oB"/><text x="380" y="65" text-anchor="middle" class="mi b">pkt seq 0</text></g>
+        <g><rect x="470" y="40" width="110" height="40" rx="8" class="oR"/><text x="525" y="65" text-anchor="middle" class="mi b">pkt seq 1</text></g>
+        <path class="ln" d="M142,60 H166" marker-end="url(#ah)"/><path class="ln" d="M292,60 H316" marker-end="url(#ah)"/><path class="ln" d="M442,60 H466" marker-end="url(#ah)"/>
+        <text x="300" y="104" text-anchor="middle" class="m">0 → 1 → 0 → 1 … শুধু এক bit</text>
+      </svg>
+      <div class="cmp" style="margin-top:14px">
+        <div class="card" data-s="2"><div class="ch" style="font-size:20px">Sender</div><div class="cs">state দ্বিগুণ</div>
+          <div class="it yes">packet-এ seq # (0/1) যোগ করে</div><div class="it yes">ACK/NAK corrupt কিনা check করে</div><div class="it yes">expected seq # মনে রাখে</div></div>
+        <div class="card" data-s="3"><div class="ch" style="font-size:20px">Receiver</div><div class="cs">state = expected seq #</div>
+          <div class="it yes">packet duplicate কিনা check করে</div><div class="it yes">duplicate হলে ACK দেয়, deliver করে না</div></div>
+        <div class="neither" data-s="4">receiver জানে না — তার শেষ ACK/NAK sender ঠিকমতো পেয়েছে কিনা।</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 17 ============ -->
+<section id="rdt22" data-part="Part 2 · rdt 1.0 → 2.2" data-cap="NAK বাদ দিয়ে শুধু ACK দিয়ে একই কাজ।">
+  <div class="kicker">Class 14 · rdt2.2</div>
+  <h2>rdt2.2: NAK-free protocol</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="rdt2.1-এর মতোই কাজ, কিন্তু শুধু ACK ব্যবহার করে — NAK নেই।"><b>Same as 2.1:</b> শুধু ACK দিয়ে</li>
+      <li data-s="2" data-cap="NAK-এর বদলে receiver শেষ ঠিকমতো পাওয়া packet-এর ACK পাঠায়। ধরো pkt1 corrupt — তাই receiver আবার ACK 0 পাঠালো।"><b>NAK-এর বদলে:</b> শেষ ঠিক packet-এর ACK</li>
+      <li data-s="3" data-cap="Receiver-কে ACK-এ explicitly seq # দিতে হয় — কোন packet-এর ACK সেটা বোঝানোর জন্য।"><b>ACK-এ seq #:</b> কোন packet-এর ACK</li>
+      <li data-s="4" data-cap="Sender একই ACK দুইবার পেলে (duplicate ACK) NAK-এর মতোই কাজ করে: current packet আবার পাঠায়।"><b>Duplicate ACK = NAK:</b> retransmit</li>
+      <li data-s="5" data-cap="আমরা পরে দেখবো — TCP-ও এই NAK-free approach ব্যবহার করে।"><b>TCP:</b> NAK-free approach নেয়</li>
+    </ul>
+    <div class="dia">
+      <seq hosts="Sender|Receiver" w="620" ml="150" mr="150" rowh="34">
+        <msg f="0" t="1" y="0" dy="1" l="pkt 0" s="1"/>
+        <msg f="1" t="0" y="1.2" dy="1" l="ACK 0" k="a" s="1"/>
+        <msg f="0" t="1" y="2.4" dy="1" l="pkt 1 (corrupt)" hl s="2"/>
+        <note h="1" y="3.4" l="corrupt → শেষ ঠিক|packet-এর ACK 0" side="r" c="r" s="2"/>
+        <msg f="1" t="0" y="3.6" dy="1" l="ACK 0 (সাথে seq #)" k="a" s="3"/>
+        <note h="0" y="4.6" l="duplicate ACK 0|= NAK → retransmit" side="l" c="r" s="4"/>
+        <msg f="0" t="1" y="4.6" dy="1" l="pkt 1 (আবার)" s="4"/>
+        <msg f="1" t="0" y="5.8" dy="1" l="ACK 1" k="a" s="4"/>
+        <note h="1" y="6.9" l="TCP-ও এভাবেই|কাজ করে" side="r" c="b" s="5"/>
+      </seq>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 18 PART 3 ============ -->
+<section id="part-3" class="dark divider" data-background-color="#1a1a1a" data-part="Part 3 · rdt 3.0" data-cap="Part 3: packet হারিয়ে গেলে — rdt3.0।">
+  <div class="kicker">Part 3</div>
+  <h1>rdt 3.0 — loss-ও সামলায়</h1>
+  <div class="rule"></div>
+  <ol class="plist"></ol>
+</section>
+
+<!-- ============ 19 ============ -->
+<section id="rdt3-idea" data-part="Part 3 · rdt 3.0" data-cap="নতুন assumption: channel packet হারাতেও পারে।">
+  <div class="kicker">Class 14 · rdt3.0</div>
+  <h2>rdt3.0: error আর loss — দুটোই আছে</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="নতুন assumption: underlying channel packet lose-ও করতে পারে (data বা ACK দুটোই)।"><b>নতুন:</b> data বা ACK হারাতে পারে</li>
+      <li data-s="2" data-cap="Checksum, sequence #, ACK, retransmission — সবই কাজে আসবে, কিন্তু যথেষ্ট না। ভাবো: কথাবার্তায় কিছু শব্দ হারিয়ে গেলে মানুষ কী করে?"><b>যথেষ্ট না:</b> কিছু একটা আরও চাই</li>
+      <li data-s="3" data-cap="Approach: sender ACK-এর জন্য একটা “reasonable” সময় অপেক্ষা করে। ওই সময়ে ACK না এলে retransmit করে।"><b>Approach:</b> reasonable সময় অপেক্ষা, তারপর retransmit</li>
+      <li data-s="4" data-cap="Timeout: countdown timer ব্যবহার করে “reasonable” সময় পরে sender-কে interrupt করা হয়।"><b>Timer:</b> countdown timer</li>
+      <li data-s="5" data-cap="Packet (বা ACK) শুধু দেরি হলে retransmit duplicate হবে — কিন্তু seq # তো এটা আগেই সামলায়। শুধু receiver-কে ACK-এ seq # দিতে হবে।"><b>দেরি ≠ হারানো:</b> duplicate-কে seq # সামলায়</li>
+    </ul>
+    <div class="dia">
+      <seq hosts="Sender|Receiver" w="620" ml="150" mr="150" rowh="36">
+        <msg f="0" t="1" y="0" dy="1" l="pkt 0" lost s="1"/>
+        <note h="0" y="1.2" l="ACK নেই ?" side="l" c="r" s="2"/>
+        <msg f="0" t="1" y="2.2" dy="1" l="pkt 0 (retransmit)" s="3"/>
+        <brace h="0" y="0.1" dy="2" l="timer" c="b" side="l" off="104" s="4"/>
+        <note h="0" y="2.1" l="timeout!" side="l" c="r" s="4"/>
+        <msg f="1" t="0" y="3.4" dy="1" l="ACK 0" k="a" s="3"/>
+        <note h="1" y="3.4" l="duplicate হলে|seq # দেখে discard" side="r" c="g" s="5"/>
+      </seq>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 20 ============ -->
+<section id="rdt3-sender" data-part="Part 3 · rdt 3.0" data-cap="rdt3.0 sender: rdt2.2-এর সাথে timer যোগ হলো।">
+  <div class="kicker">Class 14 · rdt3.0</div>
+  <h2>rdt3.0 sender</h2>
+  <div class="cols w">
+    <ul class="bul">
+      <li data-s="1" data-cap="Packet পাঠালেই start_timer — তারপর সংশ্লিষ্ট ACK-এর জন্য অপেক্ষা (Wait for ACK0 / ACK1)।"><b>Send:</b> packet পাঠায় + start_timer</li>
+      <li data-s="2" data-cap="সঠিক ACK এলে (notcorrupt && isACK(rcvpkt, n)) stop_timer, তারপর পরের seq-এর data-র অপেক্ষা।"><b>ACK ok:</b> stop_timer</li>
+      <li data-s="3" data-cap="Timeout হলে sndpkt আবার পাঠায় আর timer আবার start করে।"><b>Timeout:</b> retransmit + timer restart</li>
+      <li data-s="4" data-cap="Corrupt বা ভুল seq #-এর ACK এলে কিছুই করে না (Λ); আর “Wait for call” অবস্থায় আসা যেকোনো packet-ও উপেক্ষা করে।"><b>ভুল ACK:</b> কিছু করে না (Λ)</li>
+    </ul>
+    <div class="dia">
+      <fsm w="810" h="520">
+        <st id="w0" x="200" y="170" l="Wait for call 0|from above" w="150" h="50" init s="1"/>
+        <st id="a0" x="560" y="170" l="Wait for ACK0" w="150" h="50" s="1"/>
+        <ed from="w0" to="a0" l="rdt_send(data)|-|sndpkt = make_pkt(0,|data, checksum)|udt_send(sndpkt)|start_timer" c="b" s="1"/>
+        <st id="w1" x="560" y="400" l="Wait for call 1|from above" w="150" h="50" s="2"/>
+        <ed from="a0" to="w1" l="rdt_rcv(rcvpkt) &amp;&amp;|notcorrupt(rcvpkt) &amp;&amp;|isACK(rcvpkt, 0)|-|stop_timer" c="g" s="2"/>
+        <st id="a1" x="200" y="400" l="Wait for ACK1" w="150" h="50" s="1"/>
+        <ed from="w1" to="a1" l="rdt_send(data)|-|sndpkt = make_pkt(1,|data, checksum)|udt_send(sndpkt)|start_timer" c="b" s="1"/>
+        <ed from="a1" to="w0" ls="l" l="rdt_rcv(rcvpkt) &amp;&amp;|notcorrupt(rcvpkt) &amp;&amp;|isACK(rcvpkt, 1)|-|stop_timer" c="g" s="2"/>
+        <ed from="a0" to="a0" loop="t" l="timeout|-|udt_send(sndpkt)|start_timer" c="r" s="3"/>
+        <ed from="a1" to="a1" loop="b" l="timeout|-|udt_send(sndpkt)|start_timer" c="r" s="3"/>
+        <ed from="a0" to="a0" loop="r" l="rdt_rcv(rcvpkt) &amp;&amp;|(corrupt(rcvpkt) or|isACK(rcvpkt, 1))|-|Λ" c="m" s="4"/>
+        <ed from="a1" to="a1" loop="l" l="rdt_rcv(rcvpkt) &amp;&amp;|(corrupt(rcvpkt) or|isACK(rcvpkt, 0))|-|Λ" c="m" s="4"/>
+        <ed from="w0" to="w0" loop="t" l="rdt_rcv(rcvpkt)|-|Λ" c="m" s="4"/>
+        <ed from="w1" to="w1" loop="r" l="rdt_rcv(rcvpkt)|-|Λ" c="m" s="4"/>
+      </fsm>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 21 ============ -->
+<section id="rdt3-noloss" data-part="Part 3 · rdt 3.0" data-cap="rdt3.0 in action: (a) কোনো loss নেই।">
+  <div class="kicker">Class 14 · rdt3.0 in action</div>
+  <h2>(a) No loss</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="Sender pkt0 পাঠায়; receiver পেয়ে ack0 পাঠায়।"><b>pkt0:</b> পাঠায় → ack0</li>
+      <li data-s="2" data-cap="Sender ack0 পেয়ে pkt1 পাঠায়; receiver ack1 দেয়।"><b>pkt1:</b> পাঠায় → ack1</li>
+      <li data-s="3" data-cap="Sender ack1 পেয়ে আবার pkt0 পাঠায় — seq # 0, 1 বদলে বদলে চলে।"><b>আবার pkt0:</b> 0, 1 বদলে বদলে</li>
+    </ul>
+    <div class="dia">
+      <seq hosts="sender|receiver" w="620" ml="140" mr="140" rowh="32">
+        <note h="0" y="0" l="send pkt0" side="l" c="b" s="1"/>
+        <msg f="0" t="1" y="0" dy="1" l="pkt0" s="1"/>
+        <note h="1" y="1" l="rcv pkt0|send ack0" side="r" c="g" s="1"/>
+        <msg f="1" t="0" y="1.2" dy="1" l="ack0" k="a" s="1"/>
+        <note h="0" y="2.2" l="rcv ack0|send pkt1" side="l" c="b" s="2"/>
+        <msg f="0" t="1" y="2.2" dy="1" l="pkt1" s="2"/>
+        <note h="1" y="3.2" l="rcv pkt1|send ack1" side="r" c="g" s="2"/>
+        <msg f="1" t="0" y="3.4" dy="1" l="ack1" k="a" s="2"/>
+        <note h="0" y="4.4" l="rcv ack1|send pkt0" side="l" c="b" s="3"/>
+        <msg f="0" t="1" y="4.4" dy="1" l="pkt0" s="3"/>
+        <note h="1" y="5.4" l="rcv pkt0|send ack0" side="r" c="g" s="3"/>
+        <msg f="1" t="0" y="5.6" dy="1" l="ack0" k="a" s="3"/>
+      </seq>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 22 ============ -->
+<section id="rdt3-pktloss" data-part="Part 3 · rdt 3.0" data-cap="rdt3.0 in action: (b) data packet হারালে।">
+  <div class="kicker">Class 14 · rdt3.0 in action</div>
+  <h2>(b) Packet loss</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="প্রথমে সব ঠিক: pkt0 গেলো, ack0 এলো।"><b>Normal:</b> pkt0 → ack0</li>
+      <li data-s="2" data-cap="Sender pkt1 পাঠালো, কিন্তু পথে হারিয়ে গেলো (X, loss)। Receiver কিছুই পায়নি, তাই ack-ও যায়নি।"><b>Loss:</b> pkt1 হারালো</li>
+      <li data-s="3" data-cap="Timer শেষ — timeout! Sender বুঝলো কিছু একটা গোলমাল, তাই pkt1 আবার পাঠায় (resend pkt1)।"><b>Timeout:</b> pkt1 আবার</li>
+      <li data-s="4" data-cap="এবার pkt1 পৌঁছায়; receiver ack1 দেয়; sender ack1 পেয়ে pkt0 পাঠায় — আবার স্বাভাবিক।"><b>Recover:</b> ack1 → pkt0</li>
+    </ul>
+    <div class="dia">
+      <seq hosts="sender|receiver" w="620" ml="140" mr="140" rowh="32">
+        <msg f="0" t="1" y="0" dy="1" l="pkt0" s="1"/>
+        <note h="1" y="1" l="rcv pkt0|send ack0" side="r" c="g" s="1"/>
+        <msg f="1" t="0" y="1.2" dy="1" l="ack0" k="a" s="1"/>
+        <note h="0" y="2.2" l="rcv ack0|send pkt1" side="l" c="b" s="2"/>
+        <msg f="0" t="1" y="2.2" dy="1" l="pkt1" lost s="2"/>
+        <note h="0" y="3.9" l="timeout|resend pkt1" side="l" c="r" s="3"/>
+        <msg f="0" t="1" y="3.9" dy="1" l="pkt1" s="3"/>
+        <note h="1" y="4.9" l="rcv pkt1|send ack1" side="r" c="g" s="4"/>
+        <msg f="1" t="0" y="5.1" dy="1" l="ack1" k="a" s="4"/>
+        <note h="0" y="6.1" l="rcv ack1|send pkt0" side="l" c="b" s="4"/>
+      </seq>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 23 ============ -->
+<section id="rdt3-ackloss" data-part="Part 3 · rdt 3.0" data-cap="rdt3.0 in action: (c) ACK হারালে।">
+  <div class="kicker">Class 14 · rdt3.0 in action</div>
+  <h2>(c) ACK loss</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="pkt0 আর ack0 ঠিকমতো গেলো।"><b>Normal:</b> pkt0 → ack0</li>
+      <li data-s="2" data-cap="pkt1 receiver-এ পৌঁছালো, receiver ack1 পাঠালো — কিন্তু ack1 পথে হারিয়ে গেলো।"><b>ACK loss:</b> ack1 হারালো</li>
+      <li data-s="3" data-cap="Sender জানে না কী হয়েছে — timer শেষে resend pkt1।"><b>Timeout:</b> sender pkt1 আবার পাঠায়</li>
+      <li data-s="4" data-cap="Receiver seq # দেখে বুঝলো এটা duplicate — detect duplicate। তাই deliver করে না, শুধু ack1 আবার পাঠায়।"><b>Duplicate:</b> receiver চিনে ফেলে, ack1 দেয়</li>
+      <li data-s="5" data-cap="এবার ack1 sender-এ পৌঁছালো, sender pkt0 পাঠায়।"><b>Move on:</b> ack1 পেয়ে pkt0</li>
+    </ul>
+    <div class="dia">
+      <seq hosts="sender|receiver" w="620" ml="140" mr="140" rowh="32">
+        <msg f="0" t="1" y="0" dy="1" l="pkt0" s="1"/>
+        <note h="1" y="1" l="rcv pkt0|send ack0" side="r" c="g" s="1"/>
+        <msg f="1" t="0" y="1.2" dy="1" l="ack0" k="a" s="1"/>
+        <note h="0" y="2.2" l="rcv ack0|send pkt1" side="l" c="b" s="2"/>
+        <msg f="0" t="1" y="2.2" dy="1" l="pkt1" s="2"/>
+        <note h="1" y="3.2" l="rcv pkt1|send ack1" side="r" c="g" s="2"/>
+        <msg f="1" t="0" y="3.4" dy="1" l="ack1" k="a" lost s="2"/>
+        <note h="0" y="4.9" l="timeout|resend pkt1" side="l" c="r" s="3"/>
+        <msg f="0" t="1" y="4.9" dy="1" l="pkt1" s="3"/>
+        <note h="1" y="5.9" l="rcv pkt1|(detect duplicate)|send ack1" side="r" c="r" s="4"/>
+        <msg f="1" t="0" y="6.1" dy="1" l="ack1" k="a" s="4"/>
+        <note h="0" y="7.1" l="rcv ack1|send pkt0" side="l" c="b" s="5"/>
+      </seq>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 24 ============ -->
+<section id="rdt3-premature" data-part="Part 3 · rdt 3.0" data-cap="rdt3.0 in action: (d) premature timeout / delayed ACK।">
+  <div class="kicker">Class 14 · rdt3.0 in action</div>
+  <h2>(d) Premature timeout / delayed ACK</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="প্রথমে pkt0 আর ack0 ঠিকমতো; তারপর sender pkt1 পাঠায়।"><b>Normal:</b> pkt0 → ack0, তারপর pkt1</li>
+      <li data-s="2" data-cap="Ack1 হারায়নি — শুধু পথে দেরি হচ্ছে। কিন্তু sender-এর timer তার আগেই শেষ — premature timeout!"><b>Premature timeout:</b> ack1 শুধু দেরিতে</li>
+      <li data-s="3" data-cap="Sender অকারণে pkt1 আবার পাঠায় (resend pkt1)।"><b>Resend:</b> pkt1 আবার, অকারণে</li>
+      <li data-s="4" data-cap="Receiver seq # দেখে duplicate চিনে ফেলে (detect duplicate) আর ack1 আবার পাঠায়।"><b>Duplicate:</b> receiver ack1 আবার দেয়</li>
+      <li data-s="5" data-cap="Sender প্রথম ack1 পেয়ে pkt0 পাঠায়; দ্বিতীয় ack1 এলে সেটা ignore করে। কোনো ক্ষতি হয়নি — seq # সব সামলে নিয়েছে।"><b>Ignore:</b> দ্বিতীয় ack1 উপেক্ষা</li>
+    </ul>
+    <div class="dia">
+      <seq hosts="sender|receiver" w="620" ml="140" mr="140" rowh="31">
+        <msg f="0" t="1" y="0" dy="1" l="pkt0" s="1"/>
+        <msg f="1" t="0" y="1.2" dy="1" l="ack0" k="a" s="1"/>
+        <note h="0" y="2.2" l="rcv ack0|send pkt1" side="l" c="b" s="1"/>
+        <msg f="0" t="1" y="2.2" dy="1" l="pkt1" s="1"/>
+        <note h="1" y="3.2" l="rcv pkt1|send ack1" side="r" c="g" s="1"/>
+        <msg f="1" t="0" y="3.4" dy="3" l="ack1 (দেরিতে)" k="a" lp="0.22" s="2"/>
+        <note h="0" y="4.4" l="timeout|(premature)" side="l" c="r" s="2"/>
+        <msg f="0" t="1" y="4.4" dy="1" l="pkt1" lp="0.3" s="3"/>
+        <note h="1" y="5.4" l="rcv pkt1|(detect duplicate)|send ack1" side="r" c="r" s="4"/>
+        <msg f="1" t="0" y="5.6" dy="1" l="ack1" k="a" lp="0.7" s="4"/>
+        <note h="0" y="6.4" l="rcv ack1|send pkt0" side="l" c="b" s="5"/>
+        <msg f="0" t="1" y="6.4" dy="1" l="pkt0" lp="0.7" s="5"/>
+        <note h="0" y="7.6" l="rcv ack1|(ignore)" side="l" c="m" s="5"/>
+        <note h="1" y="7.5" l="rcv pkt0|send ack0" side="r" c="g" s="5"/>
+      </seq>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 25 PART 4 ============ -->
+<section id="part-4" class="dark divider" data-background-color="#1a1a1a" data-part="Part 4 · Performance" data-cap="Part 4: rdt3.0 কতটা দ্রুত? — stop-and-wait-এর performance।">
+  <div class="kicker">Part 4</div>
+  <h1>Performance of stop-and-wait</h1>
+  <div class="rule"></div>
+  <ol class="plist"></ol>
+</section>
+
+<!-- ============ 26 ============ -->
+<section id="perf-setup" data-part="Part 4 · Performance" data-cap="rdt3.0 ঠিকঠাক কাজ করে — কিন্তু কত দ্রুত? একটা উদাহরণ নিই।">
+  <div class="kicker">Class 14 · Performance of rdt3.0</div>
+  <h2>rdt3.0 (stop-and-wait): উদাহরণ link</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="উদাহরণ: 1 Gbps link, 15 ms propagation delay, আর packet size 8000 bit।"><b>Link:</b> 1 Gbps · 15 ms · 8000 bit</li>
+      <li data-s="2" data-cap="U sender (utilization): sender-এর কত ভগ্নাংশ সময় সত্যিই data পাঠানোয় ব্যস্ত।"><b>U<sub>sender</sub>:</b> কত সময় sender ব্যস্ত</li>
+      <li data-s="3" data-cap="D_trans = L / R: packet-এর সব bit channel-এ ঢোকাতে যে সময় লাগে — L packet size, R link rate।"><b>D<sub>trans</sub> = L / R:</b> packet ঢোকানোর সময়</li>
+      <li data-s="4" data-cap="D_trans = 8000 bits ÷ 10⁹ bits/sec = 8 microseconds — অর্থাৎ খুবই কম!"><b>হিসাব:</b> 8 µs</li>
+    </ul>
+    <div class="dia">
+      <div class="statrow" data-s="1" style="margin-bottom:18px">
+        <div class="stat"><div class="n b">1 Gbps</div><div class="t">R · link rate = 10⁹ bits/sec</div></div>
+        <div class="stat"><div class="n b">15 ms</div><div class="t">propagation delay (এক দিকে)</div></div>
+        <div class="stat"><div class="n b">8000</div><div class="t">L · packet size, bits</div></div>
+      </div>
+      <div class="obox" data-s="2" style="margin-bottom:14px"><b>U<sub>sender</sub></b> = utilization = sender কত <b>ভগ্নাংশ সময়</b> data পাঠাচ্ছে</div>
+      <div class="eq" data-s="3"><span class="k">D<sub>trans</sub></span> = L / R <span class="k">· packet channel-এ ঢোকানোর সময়</span></div>
+      <div class="eq" data-s="4" style="margin-top:12px"><span class="k">D<sub>trans</sub></span> = 8000 bits / 10⁹ bits/sec = <span class="v">8 microsecs</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 27 ============ -->
+<section id="stop-wait-util" data-part="Part 4 · Performance" data-cap="Stop-and-wait-এ এক packet-এর পুরো চক্র কত সময় নেয়, দেখি।">
+  <div class="kicker">Class 14 · Performance of rdt3.0</div>
+  <h2>Stop-and-wait: sender বেশির ভাগ সময় বসে থাকে</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="t = 0: sender-এর packet-এর প্রথম bit পাঠানো শুরু। পুরো packet পাঠাতে L/R = 8 µs লাগে।"><b>t = 0:</b> প্রথম bit পাঠানো শুরু</li>
+      <li data-s="2" data-cap="প্রথম bit receiver-এ পৌঁছায়, শেষ bit পৌঁছালে receiver ACK পাঠায়।"><b>Receiver:</b> শেষ bit পেয়ে ACK</li>
+      <li data-s="3" data-cap="ACK ফিরে এলে sender পরের packet পাঠায়: t = RTT + L/R। এখানে RTT = 2 × 15 ms = 30 ms।"><b>ACK ফেরে:</b> t = RTT + L/R</li>
+      <li data-s="4" data-cap="U sender = (L/R) ÷ (RTT + L/R) = 0.008 ÷ 30.008 = 0.00027 (ms হিসাবে)।"><b>Utilization:</b> ≈ 0.00027</li>
+      <li data-s="5" data-cap="rdt3.0 protocol performance stinks! Protocol নিজেই underlying infrastructure (channel)-এর performance সীমিত করে দেয়।"><b>ফল:</b> performance খুব খারাপ</li>
+    </ul>
+    <div class="dia">
+      <seq hosts="sender|receiver" w="720" ml="250" mr="150" rowh="30">
+        <pkt f="0" t="1" y="0" dy="2.4" tx="0.5" l="" s="1"/>
+        <note h="0" y="0.05" l="first packet bit|transmitted, t = 0" side="l" c="b" s="1"/>
+        <note h="1" y="1.9" l="first packet bit|arrives" side="r" c="m" s="2"/>
+        <note h="1" y="3.2" l="last bit arrives,|send ACK" side="r" c="g" s="2"/>
+        <msg f="1" t="0" y="2.9" dy="2.4" l="ACK" k="a" s="3"/>
+        <note h="0" y="5.3" l="ACK arrives,|send next packet|t = RTT + L/R" side="l" c="r" s="3"/>
+        <brace h="0" y="0" dy="5.3" l="RTT" c="r" side="l" off="168" s="3"/>
+      </seq>
+      <div class="eq" data-s="4" style="margin-top:8px;font-size:15px;line-height:1.6"><span class="k">U<sub>sender</sub></span> = (L/R) / (RTT + L/R) = .008 / 30.008 = <span class="v">0.00027</span></div>
+      <div class="pill pillR" data-s="5" style="margin-top:10px">rdt3.0 performance stinks! — protocol channel-এর সক্ষমতা সীমিত করে</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 28 PART 5 ============ -->
+<section id="part-5" class="dark divider" data-background-color="#1a1a1a" data-part="Part 5 · Practice" data-cap="Part 5: study guide-এর Knowledge Test #2 থেকে।">
+  <div class="kicker">Part 5</div>
+  <h1>Practice</h1>
+  <div class="rule"></div>
+  <ol class="plist"></ol>
+</section>
+
+<!-- ============ 29 ============ -->
+<section id="practice" data-part="Part 5 · Practice" data-cap="Study guide · Knowledge Test #2 (Q1) + এই class-এর প্রশ্ন — আগে নিজে ভাবো, তারপর Show answer।">
+  <div class="kicker">Study guide · Knowledge Test #2</div>
+  <h2>Practice questions</h2>
+  <div class="qa">
+    <div class="q" data-s="1" data-cap="Q1 (Knowledge Test #2): reliable channel আর unreliable channel কী?">
+      <div class="qn">Q1</div>
+      <div class="qt">Reliable channel (Transport layer) আর unreliable channel (Network layer) বলতে কী বোঝায়?</div>
+      <button>Show answer</button>
+      <div class="ans"><div><ul>
+        <li><b>Reliable channel:</b> application-এর চোখে দেখা service — data corrupt হয় না, হারায় না, ক্রম ঠিক থাকে। এটা <b>abstraction</b>।</li>
+        <li><b>Unreliable channel:</b> network layer যা দেয় — bit error, loss, reorder হতে পারে।</li>
+        <li>Transport layer-এর sender-side ও receiver-side <b>rdt protocol</b> unreliable channel-এর উপর reliable service <b>implement</b> করে।</li>
+      </ul></div></div>
+    </div>
+    <div class="q" data-s="2" data-cap="Q2: rdt-এর প্রতিটা version কোন সমস্যা সমাধান করে?">
+      <div class="qn">Q2</div>
+      <div class="qt">rdt1.0, 2.0, 2.1, 2.2, 3.0 — প্রতিটা কোন সমস্যা সমাধান করে?</div>
+      <button>Show answer</button>
+      <div class="ans"><div><ul>
+        <li><b>1.0:</b> channel reliable — শুধু packet বানিয়ে পাঠানো।</li>
+        <li><b>2.0:</b> bit error — checksum + ACK/NAK + retransmit (stop-and-wait)।</li>
+        <li><b>2.1:</b> ACK/NAK corrupt — sequence number (0/1) + duplicate discard।</li>
+        <li><b>2.2:</b> NAK-free — শেষ ঠিক packet-এর ACK (seq # সহ); duplicate ACK = NAK।</li>
+        <li><b>3.0:</b> packet/ACK loss — countdown timer + timeout-এ retransmit।</li>
+      </ul></div></div>
+    </div>
+    <div class="q" data-s="3" data-cap="Q3: rdt2.1-এ কেন শুধু 0 আর 1 seq # যথেষ্ট?">
+      <div class="qn">Q3</div>
+      <div class="qt">rdt2.1-এ শুধু দুইটা sequence number (0, 1) কেন যথেষ্ট?</div>
+      <button>Show answer</button>
+      <div class="ans"><div><ul>
+        <li>এটা <b>stop-and-wait</b>: sender একটা packet পাঠিয়ে ACK না পাওয়া পর্যন্ত পরেরটা পাঠায় না — একসময়ে একটাই packet in-flight।</li>
+        <li>তাই receiver-এর শুধু বুঝলেই হয়: এটা <b>নতুন</b> packet (expected seq #) নাকি আগেরটার <b>retransmission</b> (অন্য seq #)। এক bit-ই যথেষ্ট।</li>
+      </ul></div></div>
+    </div>
+    <div class="q" data-s="4" data-cap="Q4: ACK হারালে rdt3.0 কী করে?">
+      <div class="qn">Q4</div>
+      <div class="qt">rdt3.0-এ pkt1 receiver-এ পৌঁছালো, কিন্তু ack1 হারিয়ে গেলো। এরপর কী কী ঘটবে?</div>
+      <button>Show answer</button>
+      <div class="ans"><div><ul>
+        <li>Sender-এর timer শেষ হয় (timeout) → সে pkt1 <b>আবার পাঠায়</b> এবং timer restart করে।</li>
+        <li>Receiver seq # দেখে বুঝে <b>duplicate</b> — deliver করে না, <b>ack1 আবার</b> পাঠায়।</li>
+        <li>Sender ack1 পেয়ে timer বন্ধ করে, পরের packet (pkt0) পাঠায়।</li>
+      </ul></div></div>
+    </div>
+    <div class="q" data-s="5" data-cap="Q5: stop-and-wait utilization হিসাব করো।">
+      <div class="qn">Q5</div>
+      <div class="qt">1 Gbps link, 15 ms one-way propagation delay, 8000-bit packet। Stop-and-wait-এর U<sub>sender</sub> কত? এটা এত কম কেন?</div>
+      <button>Show answer</button>
+      <div class="ans"><div><ul>
+        <li><b>D<sub>trans</sub></b> = L/R = 8000 / 10⁹ = 8 µs = 0.008 ms।</li>
+        <li><b>RTT</b> = 2 × 15 = 30 ms।</li>
+        <li><b>U<sub>sender</sub></b> = (L/R) / (RTT + L/R) = 0.008 / 30.008 ≈ <b>0.00027</b> (≈ 0.027%)।</li>
+        <li>কারণ: sender প্রতি packet-এর পর পুরো RTT <b>ACK-এর অপেক্ষায় বসে থাকে</b> — তাই 1 Gbps link-ও কাজে লাগে না। সমাধান: <b>pipelining</b> (পরের class)।</li>
+      </ul></div></div>
+    </div>
+  </div>
+</section>
+
+</div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+<script src="../../shared/course.js"></script>
+<script src="../../shared/diagrams.js"></script>
+<script src="../../shared/deck.js"></script>
+<script>Deck.start({ cls: 14 });</script>
+</body>
+</html>

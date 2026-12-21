@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Class 17 — TCP congestion control</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css">
+<link rel="stylesheet" href="../../shared/theme.css">
+</head>
+<body>
+<div class="reveal"><div class="slides">
+
+<!-- ============ 01 TITLE ============ -->
+<section id="title" class="dark" data-background-color="#1a1a1a" data-cap="Class 17 শুরু — → বা Space চাপো পরের ধাপের জন্য।">
+  <div class="tgrid">
+    <div>
+      <div class="kicker">CSE 323 · Chapter 3 · Class 17</div>
+      <h1>TCP congestion<br>control</h1>
+      <div class="rule"></div>
+      <div class="sub">AIMD · slow start · congestion avoidance · cwnd · ssthresh</div>
+      <div class="learn"><span class="lk">আজ শিখবো</span>
+        Congestion কী, আর flow control থেকে কীভাবে আলাদা<br>
+        TCP-র তিন কৌশল: AIMD, slow start, congestion avoidance<br>
+        cwnd-র graph পড়া — Exercise 5 সমাধান
+      </div>
+      <div class="course">Computer Networking: A Top-Down Approach · Class slides 80–86<br>→ / Space: পরের ধাপ · ←: আগের ধাপ · M: সব slide · R: আবার দেখাও</div>
+    </div>
+    <div class="tl" data-fill></div>
+  </div>
+</section>
+
+<!-- ============ 02 PART 1 ============ -->
+<section id="part-1" class="dark divider" data-background-color="#1a1a1a" data-part="Part 1 · Principles" data-cap="Part 1: congestion control-এর মূল ধারণা।">
+  <div class="kicker">Part 1</div>
+  <h1>Principles of congestion control</h1>
+  <div class="rule"></div>
+  <ol class="plist"></ol>
+</section>
+
+<!-- ============ 03 ============ -->
+<section id="cc-vs-fc" data-part="Part 1 · Principles" data-cap="Congestion control আর flow control এক জিনিস নয় — দুটোর সমস্যা আলাদা।">
+  <div class="kicker">Class 17 · Congestion control</div>
+  <h2>Congestion control বনাম flow control</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="Congestion: অনেক sender একসাথে অনেক বেশি data পাঠাচ্ছে — network সামলাতে পারছে না।"><b>Congestion:</b> অনেক source, অনেক বেশি data</li>
+      <li data-s="2" data-cap="ফলাফল: packet হারায় (router buffer overflow) আর delay অনেক বেড়ে যায়।"><b>লক্ষণ:</b> packet loss ও লম্বা delay</li>
+      <li data-s="3" data-cap="Flow control: এক sender ও এক receiver-এর মধ্যে — receiver-এর buffer যেন ভরে না যায়।"><b>Flow control:</b> sender → receiver-এর buffer</li>
+      <li data-s="4" data-cap="Congestion control: network পুরোটার জন্য — sender-কে network-এর ধারণক্ষমতা মেনে চলতে হয়।"><b>Congestion control:</b> sender → network</li>
+    </ul>
+    <div class="dia">
+      <div class="cmp">
+        <div class="card" data-s="1"><div class="ch" style="font-size:20px">Congestion control</div><div class="cs">সমস্যা: network overload</div>
+          <div class="it">অনেক sender একসাথে</div><div class="it" data-s="2">packet loss, দীর্ঘ delay</div><div class="it" data-s="4"><b>cwnd</b> দিয়ে নিয়ন্ত্রণ</div></div>
+        <div class="card" data-s="3"><div class="ch" style="font-size:20px">Flow control</div><div class="cs">সমস্যা: receiver overload</div>
+          <div class="it">এক sender → এক receiver</div><div class="it">receiver-এর buffer ভরে যাওয়া</div><div class="it"><b>rwnd</b> দিয়ে নিয়ন্ত্রণ</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 04 ============ -->
+<section id="cc-approaches" data-part="Part 1 · Principles" data-cap="Congestion control-এর দুই মূল approach।">
+  <div class="kicker">Class 17 · Approaches</div>
+  <h2>দুই approach: end-to-end ও network-assisted</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="End-to-end: network থেকে কোনো সরাসরি feedback নেই। End system নিজেই loss ও delay দেখে congestion আন্দাজ করে।"><b>End-to-end:</b> end system আন্দাজ করে</li>
+      <li data-s="2" data-cap="TCP এই approach-ই নেয়, কারণ IP layer congestion নিয়ে কোনো feedback দেয় না।"><b>TCP:</b> end-to-end approach</li>
+      <li data-s="3" data-cap="Network-assisted: router নিজে sender-কে জানায় — congestion হচ্ছে কি না, বা কত rate-এ পাঠাবে।"><b>Network-assisted:</b> router feedback দেয়</li>
+      <li data-s="4" data-cap="Network-assisted-এর উদাহরণ: ECN বা DECbit আর ATM ABR। TCP-ও ECN দিয়ে এটা ব্যবহার করতে পারে।"><b>উদাহরণ:</b> ECN, DECbit, ATM</li>
+    </ul>
+    <div class="dia">
+      <svg viewBox="0 0 600 360">
+        <g data-s="1">
+          <text x="300" y="20" text-anchor="middle" class="mi b">End-to-end</text>
+          <rect x="20" y="36" width="110" height="44" rx="8" class="o"/><text x="75" y="63" text-anchor="middle" class="b">sender</text>
+          <rect x="470" y="36" width="110" height="44" rx="8" class="o"/><text x="525" y="63" text-anchor="middle" class="b">receiver</text>
+          <rect x="215" y="40" width="170" height="36" rx="8" class="o"/><text x="300" y="63" text-anchor="middle" class="m">network (feedback নেই)</text>
+          <path class="lB" d="M130,58 H213" marker-end="url(#ahB)"/><path class="lB" d="M385,58 H468" marker-end="url(#ahB)"/>
+          <path class="lg dash" d="M525,84 V108 H75 V84" marker-end="url(#ahg)"/>
+          <text x="300" y="104" text-anchor="middle" class="mi" style="font-size:12px">loss ও delay দেখে আন্দাজ</text>
+        </g>
+        <g data-s="2"><rect x="20" y="122" width="560" height="30" rx="8" style="fill:#dde6f0;stroke:#3b6ea5;stroke-width:1.5"/><text x="300" y="142" text-anchor="middle" class="mi b">TCP এভাবেই চলে (IP layer feedback দেয় না)</text></g>
+        <g data-s="3">
+          <text x="300" y="190" text-anchor="middle" class="mi b">Network-assisted</text>
+          <rect x="20" y="206" width="110" height="44" rx="8" class="o"/><text x="75" y="233" text-anchor="middle" class="b">sender</text>
+          <rect x="470" y="206" width="110" height="44" rx="8" class="o"/><text x="525" y="233" text-anchor="middle" class="b">receiver</text>
+          <rect x="230" y="210" width="140" height="36" rx="8" class="dk"/><text x="300" y="233" text-anchor="middle" class="b w">router</text>
+          <path class="lB" d="M130,228 H228" marker-end="url(#ahB)"/><path class="lB" d="M370,228 H468" marker-end="url(#ahB)"/>
+          <path class="lR" d="M300,210 V176 H75 V204" marker-end="url(#ahR)"/>
+          <text x="300" y="268" text-anchor="middle" class="mi tR" style="font-size:12px">router sender-কে congestion জানায়</text>
+        </g>
+        <g data-s="4"><rect x="20" y="290" width="560" height="44" rx="8" style="fill:#f3ddd6;stroke:#b4533f;stroke-width:1.5"/><text x="300" y="317" text-anchor="middle" class="mi b">ECN · DECbit · ATM ABR</text></g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 05 PART 2 ============ -->
+<section id="part-2" class="dark divider" data-background-color="#1a1a1a" data-part="Part 2 · TCP congestion control" data-cap="Part 2: TCP congestion control।">
+  <div class="kicker">Part 2</div>
+  <h1>TCP congestion control</h1>
+  <div class="rule"></div>
+  <ol class="plist"></ol>
+</section>
+
+<!-- ============ 06 ============ -->
+<section id="aimd" data-part="Part 2 · TCP congestion control" data-cap="AIMD: ধীরে বাড়াও, loss হলে অর্ধেক করো।">
+  <div class="kicker">Class 17 · AIMD</div>
+  <h2>AIMD: additive increase, multiplicative decrease</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="Approach: loss না হওয়া পর্যন্ত sending rate বাড়াতে থাকো — bandwidth খুঁজে দেখার মতো।"><b>Approach:</b> loss না হওয়া পর্যন্ত rate বাড়াও</li>
+      <li data-s="2" data-cap="Additive increase: প্রতি RTT-তে cwnd 1 MSS করে বাড়ে।"><b>Additive increase:</b> প্রতি RTT-তে +1 MSS</li>
+      <li data-s="3" data-cap="Multiplicative decrease: loss হলে cwnd অর্ধেক করে দাও।"><b>Multiplicative decrease:</b> loss-এ cwnd ÷ 2</li>
+      <li data-s="4" data-cap="এই বাড়া আর অর্ধেক হওয়ার ছবি করাতের দাঁতের মতো — sawtooth। TCP বারবার bandwidth খুঁজে দেখছে।"><b>ছবি:</b> sawtooth behavior</li>
+    </ul>
+    <div class="dia">
+      <plot w="620" h="340" xmin="0" xmax="24" ymin="0" ymax="16" xt="2" yt="2" xl="time (RTT)" yl="cwnd (MSS)">
+        <ser pts="0,8 1,9 2,10 3,11 4,12" c="b" l="+1 MSS / RTT" lx="0.2" ly="6.4" s="2"/>
+        <vl x="4" l="loss" c="r" s="3"/>
+        <ser pts="4,12 4.01,6 5,7 6,8 7,9 8,10 9,11 10,12" c="b" nodots s="3"/>
+        <ser pts="10,12 10.01,6 11,7 12,8 13,9 14,10 15,11 16,12" c="b" nodots s="4"/>
+        <ser pts="16,12 16.01,6 17,7 18,8 19,9 20,10 21,11 22,12" c="b" nodots s="4"/>
+        <pt x="4" y="6" l="÷ 2" c="r" dx="8" dy="18" s="3"/>
+      </plot>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 07 ============ -->
+<section id="cwnd" data-part="Part 2 · TCP congestion control" data-cap="TCP sender কত data পাঠাবে — cwnd ঠিক করে দেয়।">
+  <div class="kicker">Class 17 · TCP congestion window</div>
+  <h2>Congestion window (cwnd)</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="Sender নিজেই তার in-flight data সীমিত রাখে: LastByteSent − LastByteAcked ≤ cwnd।"><b>সীমা:</b> LastByteSent − LastByteAcked ≤ cwnd</li>
+      <li data-s="2" data-cap="Sender cwnd byte পাঠিয়ে ACK-এর জন্য এক RTT অপেক্ষা করে — তাই sending rate প্রায় cwnd/RTT bytes/sec।"><b>Rate:</b> ≈ cwnd / RTT bytes/sec</li>
+      <li data-s="3" data-cap="cwnd গতিশীল — network congestion দেখে বদলায়। আর flow control-এর rwnd থাকলে দুটোর ছোটটা (min) মানা হয়।"><b>cwnd:</b> গতিশীল, network বুঝে বদলায়</li>
+    </ul>
+    <div class="dia">
+      <svg viewBox="0 0 600 340">
+        <g data-s="1">
+          <rect x="30" y="40" width="100" height="220" rx="8" class="o"/><text x="80" y="30" text-anchor="middle" class="mi b">sender</text>
+          <rect x="470" y="40" width="100" height="220" rx="8" class="o"/><text x="520" y="30" text-anchor="middle" class="mi b">receiver</text>
+          <rect x="190" y="70" width="220" height="24" rx="4" class="cS"/><text x="300" y="87" text-anchor="middle" class="mi b">cwnd bytes</text>
+          <path class="lB" d="M130,82 H186" marker-end="url(#ahB)"/><path class="lB" d="M410,82 H466" marker-end="url(#ahB)"/>
+        </g>
+        <g data-s="2">
+          <path class="ln" d="M466,230 H134" marker-end="url(#ah)"/><text x="300" y="224" text-anchor="middle" class="mi">ACKs</text>
+          <path class="lR" d="M170,70 V230"/><path class="lR" d="M164,70 H176 M164,230 H176"/>
+          <text x="162" y="154" text-anchor="end" class="mi b tR">RTT</text>
+          <rect x="130" y="276" width="340" height="44" rx="8" class="eqbox" style="fill:#fff;stroke:#141414;stroke-width:1.5"/>
+          <text x="300" y="303" text-anchor="middle" class="mi b">rate ≈ cwnd / RTT  bytes/sec</text>
+        </g>
+        <g data-s="3">
+          <path class="lg dash" d="M190,98 V190 M410,98 V190"/>
+          <text x="300" y="176" text-anchor="middle" class="mi tG">cwnd ↑↓ — congestion অনুযায়ী</text>
+        </g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 08 ============ -->
+<section id="slow-start" data-part="Part 2 · TCP congestion control" data-cap="Slow start: ছোট থেকে শুরু করে প্রতি RTT-তে দ্বিগুণ।">
+  <div class="kicker">Class 17 · TCP slow start</div>
+  <h2>Slow start: প্রতি RTT-তে দ্বিগুণ</h2>
+  <div class="cols w">
+    <ul class="bul">
+      <li data-s="1" data-cap="Connection শুরুতে cwnd = 1 MSS। প্রথম RTT-তে একটাই segment।"><b>শুরু:</b> cwnd = 1 MSS</li>
+      <li data-s="2" data-cap="প্রতিটা ACK আসলে cwnd 1 MSS বাড়ে — তাই এক RTT-তে 1 → 2 segment।"><b>ACK পেলে:</b> cwnd + 1 MSS → RTT-তে দ্বিগুণ</li>
+      <li data-s="3" data-cap="পরের RTT-তে 2 → 4 segment। বৃদ্ধি exponential।"><b>2 → 4:</b> exponential growth</li>
+      <li data-s="4" data-cap="শুরুর rate কম, কিন্তু exponential বৃদ্ধির কারণে খুব দ্রুত বাড়ে।"><b>Initial rate:</b> কম, কিন্তু দ্রুত বাড়ে</li>
+    </ul>
+    <div class="dia">
+      <seq hosts="Host A|Host B" w="600" ml="120" mr="120" rowh="32">
+        <note h="0" y="0" l="cwnd = 1 MSS" side="l" c="b" s="1"/>
+        <msg f="0" t="1" y="0.1" dy="1.3" l="segment" lp="0.4" s="1"/>
+        <msg f="1" t="0" y="1.4" dy="1.3" l="ACK" k="a" lp="0.3" s="1"/>
+        <note h="1" y="1.4" l="RTT 1" side="r" c="m" s="1"/>
+        <note h="0" y="2.9" l="cwnd = 2 MSS" side="l" c="b" s="2"/>
+        <msg f="0" t="1" y="2.8" dy="1.3" l="seg 1" lp="0.2" s="2"/>
+        <msg f="0" t="1" y="3.5" dy="1.3" l="seg 2" lp="0.2" s="2"/>
+        <msg f="1" t="0" y="4.1" dy="1.3" l="ACK" k="a" lp="0.2" s="2"/>
+        <msg f="1" t="0" y="4.8" dy="1.3" l="ACK" k="a" lp="0.2" s="2"/>
+        <note h="1" y="4.3" l="RTT 2" side="r" c="m" s="2"/>
+        <note h="0" y="6.3" l="cwnd = 4 MSS" side="l" c="g" s="3"/>
+        <msg f="0" t="1" y="6.2" dy="1.3" l="seg 1" lp="0.2" s="3"/>
+        <msg f="0" t="1" y="6.9" dy="1.3" l="seg 2" lp="0.2" s="3"/>
+        <msg f="0" t="1" y="7.6" dy="1.3" l="seg 3" lp="0.2" s="3"/>
+        <msg f="0" t="1" y="8.3" dy="1.3" l="seg 4" lp="0.2" s="3"/>
+        <note h="1" y="8.0" l="RTT 3" side="r" c="m" s="3"/>
+      </seq>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 09 ============ -->
+<section id="ss-ca" data-part="Part 2 · TCP congestion control" data-cap="Slow start থেকে congestion avoidance — ssthresh-ই সীমা।">
+  <div class="kicker">Class 17 · Slow start → congestion avoidance</div>
+  <h2>Slow start থেকে congestion avoidance</h2>
+  <div class="cols w">
+    <ul class="bul">
+      <li data-s="1" data-cap="Slow start: cwnd প্রতি RTT-তে দ্বিগুণ — এখানে ssthresh = 8 পর্যন্ত।"><b>Slow start:</b> cwnd দ্বিগুণ, ssthresh = 8 পর্যন্ত</li>
+      <li data-s="2" data-cap="cwnd ssthresh-এ পৌঁছালে congestion avoidance: প্রতি RTT-তে মাত্র 1 MSS বাড়ে — linear।"><b>Congestion avoidance:</b> প্রতি RTT-তে +1 MSS</li>
+      <li data-s="3" data-cap="Round 8-এ cwnd = 12 তে loss হলো — triple duplicate ACK। ssthresh = cwnd/2 = 6।"><b>Loss:</b> ssthresh = ½ × cwnd = 6</li>
+      <li data-s="4" data-cap="TCP Tahoe: যেকোনো loss-এ cwnd = 1 MSS, আবার slow start — ssthresh 6 পর্যন্ত, তারপর linear।"><b>Tahoe:</b> cwnd = 1, আবার slow start</li>
+      <li data-s="5" data-cap="TCP Reno: triple duplicate ACK-এ cwnd অর্ধেক করে congestion avoidance-এই থাকে। এই graph-এ সরল করে 6 দেখানো। (বইয়ে fast recovery-র +3 যোগ হয়।)"><b>Reno:</b> cwnd = ssthresh, linear চলে</li>
+    </ul>
+    <div class="dia">
+      <plot w="620" h="360" xmin="0" xmax="15" ymin="0" ymax="14" xt="1" yt="2" xl="transmission round" yl="cwnd (segments)">
+        <hl y="8" l="ssthresh = 8" c="k" s="1"/>
+        <ser pts="1,1 2,2 3,4 4,8" c="b" s="1"/>
+        <ser pts="4,8 5,9 6,10 7,11 8,12" c="b" s="2"/>
+        <vl x="8" l="loss" c="r" s="3"/>
+        <hl y="6" l="new ssthresh = 6" c="r" s="3"/>
+        <ser pts="8,12 9,1 10,2 11,4 12,6 13,7 14,8 15,9" c="r" l="Tahoe" lx="12.6" ly="3" s="4"/>
+        <ser pts="8,12 9,6 10,7 11,8 12,9 13,10 14,11 15,12" c="g" l="Reno" lx="14" ly="11" s="5"/>
+      </plot>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 10 PART 3 ============ -->
+<section id="part-3" class="dark divider" data-background-color="#1a1a1a" data-part="Part 3 · Practice" data-cap="Part 3: Exercise 5 ও Knowledge Test #3-এর প্রশ্ন।">
+  <div class="kicker">Part 3</div>
+  <h1>Practice &amp; Exercise 5</h1>
+  <div class="rule"></div>
+  <ol class="plist"></ol>
+</section>
+
+<!-- ============ 11 ============ -->
+<section id="ex5-graph" data-part="Part 3 · Practice" data-cap="Exercise 5: TCP Reno-র cwnd graph — আগে নিজে পড়ার চেষ্টা করো।">
+  <div class="kicker">Study guide · Exercise 5</div>
+  <h2>Exercise 5: cwnd graph পড়া</h2>
+  <div class="cols w">
+    <ul class="bul">
+      <li data-s="1" data-cap="শুরুর অংশ: cwnd 1, 2, 4, 8, 16, 32 — প্রতি RTT-তে দ্বিগুণ। এটা slow start (round 1–6)।"><b>Round 1–6:</b> দ্বিগুণ হচ্ছে — slow start</li>
+      <li data-s="2" data-cap="cwnd 32 পৌঁছে ssthresh-এ গেলো। এরপর প্রতি RTT-তে 1 করে বাড়ছে — congestion avoidance, round 6 থেকে 14।"><b>Round 6–14:</b> +1 করে — congestion avoidance</li>
+      <li data-s="3" data-cap="Round 14-এর পর cwnd প্রায় অর্ধেক (40 → 20), 1 নয় — এটা triple duplicate ACK। আবার congestion avoidance round 15 থেকে 21।"><b>Round 15–21:</b> আবার linear</li>
+      <li data-s="4" data-cap="Round 22-এ cwnd সরাসরি 1 — এটা timeout। তারপর আবার slow start: 1, 2, 4, 8।"><b>Round 22–25:</b> timeout → slow start</li>
+    </ul>
+    <div class="dia">
+      <plot w="640" h="360" xmin="0" xmax="26" ymin="0" ymax="44" xt="1" xlab="2" yt="4" xl="transmission round" yl="cwnd (segments)">
+        <zone x1="0.5" x2="6" l="slow start" c="g" s="1"/>
+        <ser pts="1,1 2,2 3,4 4,8 5,16 6,32" c="b" s="1"/>
+        <zone x1="6" x2="14.5" l="congestion avoidance" c="b" s="2"/>
+        <ser pts="6,32 7,33 8,34 9,35 10,36 11,37 12,38 13,39 14,40" c="b" s="2"/>
+        <vl x="14.5" l="triple dup ACK" c="r" s="3"/>
+        <zone x1="14.5" x2="21.5" l="" c="b" s="3"/>
+        <ser pts="14,40 15,20 16,21 17,22 18,23 19,24 20,24 21,24" c="b" s="3"/>
+        <vl x="21.5" l="timeout" c="r" s="4"/>
+        <zone x1="21.5" x2="25.5" l="" c="g" s="4"/>
+        <ser pts="21,24 22,1 23,2 24,4 25,8" c="b" s="4"/>
+      </plot>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 12 ============ -->
+<section id="ex5-answers" data-part="Part 3 · Practice" data-cap="Exercise 5-এর সব উত্তর — ধাপে ধাপে।">
+  <div class="kicker">Study guide · Exercise 5 — সমাধান</div>
+  <h2>Exercise 5: উত্তর</h2>
+  <div class="cols w">
+    <ul class="bul">
+      <li data-s="1" data-cap="(a) ও (b): কোন সময়ে slow start আর কোন সময়ে congestion avoidance।"><b>(a), (b):</b> কোন phase কখন</li>
+      <li data-s="2" data-cap="(c): loss কীভাবে ধরা পড়লো — cwnd অর্ধেক হয়েছে, 1 হয়নি, তাই triple duplicate ACK।"><b>(c):</b> loss-এর ধরন</li>
+      <li data-s="3" data-cap="(d), (e), (f): ssthresh-এর মান — প্রতি loss-এ cwnd-র অর্ধেক।"><b>(d)–(f):</b> ssthresh</li>
+      <li data-s="4" data-cap="(g): round 25-এর পর triple duplicate ACK হলে cwnd ও ssthresh কত। (সরল Reno নিয়মে।)"><b>(g):</b> আরেকটা loss হলে</li>
+    </ul>
+    <div class="dia">
+      <div class="gr h"><div>প্রশ্ন</div><div>উত্তর</div></div>
+      <div class="gr" data-s="1"><div><b>(a)</b> slow start কখন?</div><div><b>round 1–6</b> এবং <b>round 22–25</b></div></div>
+      <div class="gr grn" data-s="1"><div><b>(b)</b> congestion avoidance কখন?</div><div><b>round 6–14</b> এবং <b>round 15–21</b></div></div>
+      <div class="gr red" data-s="2"><div><b>(c)</b> round 14-এর পর loss কীভাবে ধরা?</div><div><b>triple duplicate ACK</b> — cwnd অর্ধেক হয়েছে, 1 হয়নি (timeout হলে 1 হতো)</div></div>
+      <div class="gr" data-s="3"><div><b>(d)</b> প্রথম congestion avoidance-এর আগে ssthresh?</div><div><b>32</b> — slow start এখানে থেমে linear শুরু</div></div>
+      <div class="gr" data-s="3"><div><b>(e)</b> round 15-এ ssthresh?</div><div><b>20</b> — loss-এর সময় cwnd 40-এর অর্ধেক</div></div>
+      <div class="gr" data-s="3"><div><b>(f)</b> round 22-এ ssthresh?</div><div><b>12</b> — loss-এর সময় cwnd 24-এর অর্ধেক</div></div>
+      <div class="gr red" data-s="4"><div><b>(g)</b> round 25-এর পর triple dup ACK</div><div>cwnd = 8 ⇒ <b>ssthresh = 4, cwnd = 4</b> <span class="tip">(সরল Reno; বইয়ে fast recovery-তে +3 ⇒ cwnd = 7)</span></div></div>
+    </div>
+  </div>
+  <div class="note">মান graph থেকে পড়া — আমার করা সমাধান; study guide-এ উত্তর দেওয়া নেই।</div>
+</section>
+
+<!-- ============ 13 ============ -->
+<section id="practice" data-part="Part 3 · Practice" data-cap="Study guide · Knowledge Test #3 (Q7, Q8) — আগে নিজে ভাবো, তারপর Show answer।">
+  <div class="kicker">Study guide · Knowledge Test #3</div>
+  <h2>Practice questions</h2>
+  <div class="qa">
+    <div class="q" data-s="1" data-cap="Q7: flow control বনাম congestion control।">
+      <div class="qn">Q7</div>
+      <div class="qt">TCP-তে flow control আর congestion control-এর পার্থক্য কী?</div>
+      <button>Show answer</button>
+      <div class="ans"><div><ul>
+        <li><b>Flow control:</b> sender যেন <b>receiver-এর buffer</b> ভরে না ফেলে — receiver জানায় <b>rwnd</b>।</li>
+        <li><b>Congestion control:</b> sender যেন <b>network</b>-কে overload না করে — sender নিজে loss/delay দেখে <b>cwnd</b> বদলায়।</li>
+        <li>দুটোই sender-এর window সীমিত করে; কারণ ও নিয়ন্ত্রণকারী আলাদা। বাস্তবে sender <b>min(cwnd, rwnd)</b> মানে।</li>
+      </ul></div></div>
+    </div>
+    <div class="q" data-s="2" data-cap="Q8: তিন কৌশল।">
+      <div class="qn">Q8</div>
+      <div class="qt">TCP congestion control-এর 3টা মূল কৌশল কী কী? diagram সহ বোঝাও।</div>
+      <button>Show answer</button>
+      <div class="ans"><div><ul>
+        <li><b>AIMD:</b> প্রতি RTT-তে cwnd +1 MSS; loss-এ অর্ধেক — sawtooth।</li>
+        <li><b>Slow start:</b> cwnd = 1 MSS থেকে শুরু, প্রতি RTT-তে দ্বিগুণ, ssthresh পর্যন্ত।</li>
+        <li><b>Congestion avoidance:</b> ssthresh-এর পর প্রতি RTT-তে +1 MSS। loss-এ ssthresh = cwnd/2।</li>
+        <li>Diagram: সুবিধার জন্য ss-ca slide-এর graph আঁকো (Tahoe বনাম Reno)।</li>
+      </ul></div></div>
+    </div>
+    <div class="q" data-s="3" data-cap="Tahoe বনাম Reno।">
+      <div class="qn">Q9</div>
+      <div class="qt">TCP Tahoe আর Reno loss-এ কীভাবে আলাদা আচরণ করে?</div>
+      <button>Show answer</button>
+      <div class="ans"><div><ul>
+        <li><b>Tahoe:</b> যেকোনো loss-এ cwnd = 1 MSS, আবার slow start।</li>
+        <li><b>Reno:</b> triple duplicate ACK-এ cwnd প্রায় অর্ধেক করে congestion avoidance চালিয়ে যায়; timeout হলে Tahoe-র মতো cwnd = 1।</li>
+      </ul></div></div>
+    </div>
+  </div>
+</section>
+
+</div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+<script src="../../shared/course.js"></script>
+<script src="../../shared/diagrams.js"></script>
+<script src="../../shared/deck.js"></script>
+<script>Deck.start({ cls: 17 });</script>
+</body>
+</html>

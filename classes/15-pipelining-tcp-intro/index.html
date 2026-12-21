@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Class 15 — Pipelining, GBN, Selective Repeat &amp; TCP intro</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css">
+<link rel="stylesheet" href="../../shared/theme.css">
+</head>
+<body>
+<div class="reveal"><div class="slides">
+
+<!-- ============ 01 TITLE ============ -->
+<section id="title" class="dark" data-background-color="#1a1a1a" data-cap="Class 15 শুরু — → বা Space চাপো পরের ধাপের জন্য।">
+  <div class="tgrid">
+    <div>
+      <div class="kicker">CSE 323 · Chapter 3 · Class 15</div>
+      <h1>Pipelining &amp;<br>TCP পরিচিতি</h1>
+      <div class="rule"></div>
+      <div class="sub">Go-Back-N · Selective Repeat · TCP segment · seq # &amp; ACK #</div>
+      <div class="learn"><span class="lk">আজ শিখবো</span>
+        Stop-and-wait-এর সমস্যা কীভাবে pipelining দিয়ে কাটে<br>
+        GBN বনাম Selective Repeat — timing diagram সহ<br>
+        TCP-এর segment structure, sequence number ও ACK number
+      </div>
+      <div class="course">Computer Networking: A Top-Down Approach · Class slides 56–65<br>→ / Space: পরের ধাপ · ←: আগের ধাপ · M: সব slide · R: আবার দেখাও</div>
+    </div>
+    <div class="tl" data-fill></div>
+  </div>
+</section>
+
+<!-- ============ 02 PART 1 ============ -->
+<section id="part-1" class="dark divider" data-background-color="#1a1a1a" data-part="Part 1 · Pipelining" data-cap="Part 1: stop-and-wait-এর ধীর গতির সমাধান — pipelining।">
+  <div class="kicker">Part 1</div>
+  <h1>Pipelined protocols</h1>
+  <div class="rule"></div>
+  <ol class="plist"></ol>
+</section>
+
+<!-- ============ 03 ============ -->
+<section id="pipe-idea" data-part="Part 1 · Pipelining" data-cap="Pipelining: ACK-এর জন্য না থেমে একসাথে অনেকগুলো packet পাঠাও।">
+  <div class="kicker">Class 15 · Pipelining</div>
+  <h2>Pipelining: ACK-এর অপেক্ষায় না থেকে পাঠাও</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="Pipelining: sender একসাথে একাধিক packet পাঠায় — আগের packet-এর ACK আসার আগেই, যেগুলো এখনো 'in-flight'।"><b>Pipelining:</b> একসাথে অনেক packet in-flight</li>
+      <li data-s="2" data-cap="এখানে 3 টা packet পাঠানো হচ্ছে — একটার পর একটা, মাঝে থামা নেই।"><b>উদাহরণ:</b> পরপর 3 packet পাঠানো</li>
+      <li data-s="3" data-cap="3 টা packet পাঠাতে প্রায় একই সময় লাগলো, তাই utilization 3 গুণ বেড়ে গেলো।"><b>ফল:</b> utilization × 3</li>
+    </ul>
+    <div class="dia">
+      <seq hosts="sender|receiver" w="600" ml="130" mr="130" rowh="30">
+        <msg f="0" t="1" y="0" dy="2.6" l="pkt 1" lp="0.2" s="2"/>
+        <msg f="0" t="1" y="0.75" dy="2.6" l="pkt 2" lp="0.2" s="2"/>
+        <msg f="0" t="1" y="1.5" dy="2.6" l="pkt 3" lp="0.2" s="2"/>
+        <note h="0" y="0.05" l="t = 0:|পরপর পাঠায়" side="l" c="b" s="2"/>
+        <msg f="1" t="0" y="2.6" dy="2.6" l="ACK 1" lp="0.2" k="a" s="2"/>
+        <msg f="1" t="0" y="3.35" dy="2.6" l="ACK 2" lp="0.2" k="a" s="2"/>
+        <msg f="1" t="0" y="4.1" dy="2.6" l="ACK 3" lp="0.2" k="a" s="2"/>
+        <note h="0" y="5.2" l="ACK আসতেই|পরের packet" side="l" c="g" s="2"/>
+      </seq>
+      <div class="eq" data-s="3" style="margin-top:12px;font-size:15px">
+        <div><span class="k">stop-and-wait:</span> U = (L/R) / (RTT + L/R) = <span class="v">0.00027</span></div>
+        <div><span class="k">3-packet pipeline:</span> U = 3·(L/R) / (RTT + L/R) = <span class="g">3 × 0.00027</span> ≈ 0.0008</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 04 ============ -->
+<section id="pipe-need" data-part="Part 1 · Pipelining" data-cap="Pipelining চাইলে protocol-এ কিছু বদল আনতে হয়।">
+  <div class="kicker">Class 15 · Pipelining</div>
+  <h2>Pipelining-এ কী কী বদলাতে হয়</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="এখন একসাথে অনেক packet in-flight — তাই শুধু 0 আর 1 seq # যথেষ্ট না, range বাড়াতে হবে।"><b>Seq # range:</b> বাড়াতে হবে</li>
+      <li data-s="2" data-cap="Sender-এ buffer লাগে — ACK না আসা packet-গুলো retransmit করার জন্য জমিয়ে রাখতে হয়।"><b>Sender:</b> buffer দরকার</li>
+      <li data-s="3" data-cap="Receiver-এও buffer লাগতে পারে — Selective Repeat-এ out-of-order packet জমিয়ে রাখে।"><b>Receiver:</b> buffer লাগতে পারে</li>
+      <li data-s="4" data-cap="Pipelined protocol-এর দুই মূল রূপ: Go-Back-N আর Selective Repeat — আজ দুটোই দেখবো।"><b>দুই রূপ:</b> Go-Back-N · Selective Repeat</li>
+    </ul>
+    <div class="dia">
+      <div class="cmp">
+        <div class="card" data-s="1"><div class="ch" style="font-size:20px">Seq # range</div><div class="cs">stop-and-wait → pipelined</div>
+          <div class="it">stop-and-wait: <b>0, 1</b></div><div class="it yes">pipelined: <b>0 … 2<sup>k</sup>−1</b> (k-bit)</div></div>
+        <div class="card" data-s="2"><div class="ch" style="font-size:20px">Buffering</div><div class="cs">কোথায় জমে</div>
+          <div class="it">Sender: ACK-না-পাওয়া packet</div><div class="it" data-s="3">Receiver: out-of-order packet (SR)</div></div>
+        <div class="neither" style="background:var(--pB);border-color:var(--blue)" data-s="4"><b>Go-Back-N</b> (GBN) আর <b>Selective Repeat</b> (SR) — দুই ভিন্ন উপায়ে loss সামলায়।</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 05 PART 2 ============ -->
+<section id="part-2" class="dark divider" data-background-color="#1a1a1a" data-part="Part 2 · Go-Back-N" data-cap="Part 2: Go-Back-N।">
+  <div class="kicker">Part 2</div>
+  <h1>Go-Back-N (GBN)</h1>
+  <div class="rule"></div>
+  <ol class="plist"></ol>
+</section>
+
+<!-- ============ 06 ============ -->
+<section id="gbn-sender" data-part="Part 2 · Go-Back-N" data-cap="GBN sender: window-এর ভিতরে থাকা packet একসাথে পাঠাতে পারে।">
+  <div class="kicker">Class 15 · Go-Back-N</div>
+  <h2>GBN sender: window আর cumulative ACK</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="Packet header-এ k-bit sequence number থাকে।"><b>Seq #:</b> k-bit header field</li>
+      <li data-s="2" data-cap="Window size N: সর্বোচ্চ N টা packet একসাথে ACK ছাড়া in-flight থাকতে পারে।"><b>Window:</b> সর্বোচ্চ N টা unACKed packet</li>
+      <li data-s="3" data-cap="Cumulative ACK: ACK(n) মানে n পর্যন্ত সব packet ঠিকমতো পৌঁছেছে। তখন window ডানে সরে।"><b>ACK(n):</b> n পর্যন্ত সব পেয়েছি (cumulative)</li>
+      <li data-s="4" data-cap="Timer শুধু সবচেয়ে পুরনো unACKed packet-এর জন্য।"><b>Timer:</b> oldest in-flight packet-এর</li>
+      <li data-s="5" data-cap="Timeout হলে n এবং তার পরের সব packet আবার পাঠানো হয় — এজন্যই নাম Go-Back-N।"><b>timeout(n):</b> n আর তার পরের সব retransmit</li>
+    </ul>
+    <div class="dia">
+      <win cells="aassuunn" start="0" n="4" base="2" next="4" legend="a s u n" s="1"></win>
+      <div class="pillrow" style="margin:14px 0 0 0" data-s="5"><span class="pill pillR">timeout(2) ⇒ pkt 2, 3 আবার পাঠাও (এবং পরেরগুলোও)</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 07 ============ -->
+<section id="gbn-events" data-part="Part 2 · Go-Back-N" data-cap="GBN sender তিনটা event-এ সাড়া দেয়।">
+  <div class="kicker">Class 15 · Go-Back-N</div>
+  <h2>GBN sender: তিনটা event, তিনটা action</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="Event 1: upper layer থেকে data আসা — window খালি থাকলে packet বানিয়ে পাঠাও।"><b>Data আসে:</b> window খালি → পাঠাও</li>
+      <li data-s="2" data-cap="Window ভর্তি হলে data ফিরিয়ে দেওয়া হয়, বা পরে পাঠানোর জন্য রাখা হয়।"><b>Window ভর্তি:</b> data refuse</li>
+      <li data-s="3" data-cap="Event 2: ACK(n) এলে — n পর্যন্ত সব ACKed, window সরাও।"><b>ACK(n):</b> window সরাও</li>
+      <li data-s="4" data-cap="Event 3: timeout হলে — oldest packet থেকে শুরু করে সব unACKed packet আবার পাঠাও।"><b>Timeout:</b> সব unACKed আবার</li>
+    </ul>
+    <div class="dia">
+      <div class="gr h"><div>Event</div><div>Action</div></div>
+      <div class="gr" data-s="1"><div><b>rdt_send(data)</b><br><span class="tip">upper layer থেকে</span></div><div>window খালি থাকলে <b>packet পাঠাও</b>, nextseqnum++ ; সবচেয়ে পুরনো হলে timer চালু</div></div>
+      <div class="gr red" data-s="2"><div><b>window ভর্তি</b><br><span class="tip">nextseqnum ≥ base + N</span></div><div>data <b>refuse</b> করো (upper layer-কে জানাও)</div></div>
+      <div class="gr grn" data-s="3"><div><b>ACK(n) পাওয়া</b></div><div><b>base = n + 1</b>; unACKed থাকলে timer restart, না থাকলে stop</div></div>
+      <div class="gr red" data-s="4"><div><b>timeout</b></div><div>timer restart; <b>base থেকে nextseqnum−1</b> পর্যন্ত সব packet আবার পাঠাও</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 08 ============ -->
+<section id="gbn-receiver" data-part="Part 2 · Go-Back-N" data-cap="GBN receiver খুব সরল — শুধু ACK, আর শুধু in-order packet।">
+  <div class="kicker">Class 15 · Go-Back-N</div>
+  <h2>GBN receiver: শুধু in-order, বাকি discard</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="Receiver শুধু ACK পাঠায় — NAK নেই।"><b>ACK-only:</b> NAK নেই</li>
+      <li data-s="2" data-cap="Packet in-order এলে deliver করে, আর সেই packet-এর ACK পাঠায়।"><b>In-order packet:</b> deliver + ACK</li>
+      <li data-s="3" data-cap="Out-of-order packet এলে discard করে দেয় — buffer করে না — আর শেষ in-order packet-এর ACK আবার পাঠায়।"><b>Out-of-order:</b> discard + আগের ACK আবার</li>
+      <li data-s="4" data-cap="তাই receiver-এর মনে রাখতে হয় শুধু একটা জিনিস: expectedseqnum (rcv_base)।"><b>State:</b> শুধু expectedseqnum</li>
+    </ul>
+    <div class="dia">
+      <fsm w="520" h="310">
+        <st id="w" x="260" y="210" l="Wait|expectedseqnum = 1" w="190" h="56" init s="1"/>
+        <ed from="w" to="w" loop="t" l="rdt_rcv(rcvpkt) &amp;&amp; notcorrupt &amp;&amp; hasseqnum(expectedseqnum)|-|extract, deliver_data|sndpkt = make_pkt(expectedseqnum, ACK)|udt_send(sndpkt); expectedseqnum++" c="g" s="2"/>
+        <ed from="w" to="w" loop="b" l="default|-|udt_send(sndpkt)  — আগের ACK আবার" c="r" s="3"/>
+      </fsm>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 09 ============ -->
+<section id="gbn-action" data-part="Part 2 · Go-Back-N" data-cap="GBN in action — window size N = 4, pkt2 হারালে কী হয়।">
+  <div class="kicker">Class 15 · Go-Back-N in action</div>
+  <h2>GBN in action (N = 4): pkt2 হারালো</h2>
+  <div class="cols w">
+    <ul class="bul">
+      <li data-s="1" data-cap="Sender window 4 — pkt0, 1, 2, 3 পাঠালো। pkt2 পথে হারিয়ে গেলো।"><b>পাঠানো:</b> pkt0–3, pkt2 lost</li>
+      <li data-s="2" data-cap="Receiver ack0, ack1 দিলো। pkt3 out-of-order তাই discard করে আবার ack1।"><b>pkt3:</b> discard, ack1 আবার</li>
+      <li data-s="3" data-cap="ack0, ack1 পেয়ে window সরলো — sender pkt4, pkt5 পাঠালো। দুটোই out-of-order, তাই discard, ack1।"><b>pkt4, 5:</b> discard, ack1 আবার</li>
+      <li data-s="4" data-cap="Timeout! sender pkt2 থেকে সব আবার পাঠায়: pkt2, 3, 4, 5। এবার সবগুলো in-order — ack2, 3, 4, 5।"><b>timeout:</b> pkt2–5 আবার পাঠাও</li>
+    </ul>
+    <div class="dia">
+      <seq hosts="sender|receiver" w="640" ml="150" mr="150" rowh="30">
+        <msg f="0" t="1" y="0" dy="1.6" l="pkt0" lp="0.2" s="1"/>
+        <msg f="0" t="1" y="0.75" dy="1.6" l="pkt1" lp="0.2" s="1"/>
+        <msg f="0" t="1" y="1.5" dy="1.6" l="pkt2" lp="0.2" lost s="1"/>
+        <msg f="0" t="1" y="2.25" dy="1.6" l="pkt3" lp="0.2" s="1"/>
+        <note h="0" y="0.1" l="N = 4:|pkt0–3 পাঠায়" side="l" c="b" s="1"/>
+        <msg f="1" t="0" y="1.6" dy="1.6" l="ack0" lp="0.2" k="a" s="2"/>
+        <msg f="1" t="0" y="2.35" dy="1.6" l="ack1" lp="0.2" k="a" s="2"/>
+        <note h="1" y="3.85" l="pkt3 out-of-order|→ discard" side="r" c="r" s="2"/>
+        <msg f="1" t="0" y="3.85" dy="1.6" l="ack1" lp="0.2" k="g" s="2"/>
+        <msg f="0" t="1" y="3.2" dy="1.6" l="pkt4" lp="0.2" s="3"/>
+        <msg f="0" t="1" y="3.95" dy="1.6" l="pkt5" lp="0.2" s="3"/>
+        <note h="1" y="5.4" l="pkt4, 5|→ discard" side="r" c="r" s="3"/>
+        <msg f="1" t="0" y="4.8" dy="1.6" l="ack1" lp="0.2" k="g" s="3"/>
+        <msg f="1" t="0" y="5.55" dy="1.6" l="ack1" lp="0.2" k="g" s="3"/>
+        <note h="0" y="7.2" l="timeout!|pkt2 থেকে আবার" side="l" c="r" s="4"/>
+        <msg f="0" t="1" y="7.2" dy="1.6" l="pkt2" lp="0.2" hl s="4"/>
+        <msg f="0" t="1" y="7.95" dy="1.6" l="pkt3" lp="0.2" hl s="4"/>
+        <msg f="0" t="1" y="8.7" dy="1.6" l="pkt4" lp="0.2" hl s="4"/>
+        <msg f="0" t="1" y="9.45" dy="1.6" l="pkt5" lp="0.2" hl s="4"/>
+        <msg f="1" t="0" y="8.8" dy="1.6" l="ack2" lp="0.2" k="a" s="4"/>
+        <msg f="1" t="0" y="9.55" dy="1.6" l="ack3" lp="0.2" k="a" s="4"/>
+        <msg f="1" t="0" y="10.3" dy="1.6" l="ack4" lp="0.2" k="a" s="4"/>
+        <msg f="1" t="0" y="11.05" dy="1.6" l="ack5" lp="0.2" k="a" s="4"/>
+        <note h="1" y="9.5" l="pkt2–5 deliver" side="r" c="g" s="4"/>
+      </seq>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 10 PART 3 ============ -->
+<section id="part-3" class="dark divider" data-background-color="#1a1a1a" data-part="Part 3 · Selective Repeat" data-cap="Part 3: Selective Repeat।">
+  <div class="kicker">Part 3</div>
+  <h1>Selective Repeat (SR)</h1>
+  <div class="rule"></div>
+  <ol class="plist"></ol>
+</section>
+
+<!-- ============ 11 ============ -->
+<section id="sr-idea" data-part="Part 3 · Selective Repeat" data-cap="Selective Repeat: শুধু যেটা হারিয়েছে সেটাই আবার পাঠাও।">
+  <div class="kicker">Class 15 · Selective Repeat</div>
+  <h2>SR: শুধু হারানো packet আবার পাঠায়</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="Receiver প্রতিটা ঠিক packet-কে আলাদা করে ACK করে — in-order হোক বা না হোক।"><b>Receiver:</b> প্রতিটা packet আলাদা ACK</li>
+      <li data-s="2" data-cap="Out-of-order packet buffer করে রাখে, যতক্ষণ না মাঝের ফাঁক পূরণ হয়।"><b>Out-of-order:</b> buffer করে রাখে</li>
+      <li data-s="3" data-cap="Sender-এর প্রতিটা unACKed packet-এর নিজস্ব timer আছে।"><b>Sender:</b> প্রতি packet-এর আলাদা timer</li>
+      <li data-s="4" data-cap="Timeout হলে শুধু সেই একটা packet আবার পাঠায়, বাকিগুলো নয়।"><b>Timeout:</b> শুধু সেই packet আবার</li>
+    </ul>
+    <div class="dia">
+      <div style="font-family:var(--mono);font-size:11px;color:var(--grey);letter-spacing:.1em;margin-bottom:2px" data-s="3">SENDER WINDOW (N = 4)</div>
+      <win cells="aasauunn" start="0" n="4" base="2" next="4" legend="" s="3"></win>
+      <div style="font-family:var(--mono);font-size:11px;color:var(--grey);letter-spacing:.1em;margin:14px 0 2px" data-s="1">RECEIVER WINDOW (N = 4)</div>
+      <win cells="dduruunn" start="0" n="4" base="2" bl="rcv_base" wl="receive window N = 4" legend="d r u n" s="1"></win>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 12 ============ -->
+<section id="sr-events" data-part="Part 3 · Selective Repeat" data-cap="SR-এর sender ও receiver-এর কাজ — আলাদা করে।">
+  <div class="kicker">Class 15 · Selective Repeat</div>
+  <h2>SR: sender ও receiver-এর কাজ</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="Sender: window-এর ভিতরে data এলে পাঠায়, আর সেই packet-এর timer চালু করে।"><b>Data আসে:</b> পাঠাও + timer</li>
+      <li data-s="2" data-cap="Timeout হলে শুধু সেই packet আবার পাঠায়।"><b>timeout(n):</b> শুধু n আবার</li>
+      <li data-s="3" data-cap="ACK(n) এলে packet n ACKed চিহ্নিত হয়; n যদি সবচেয়ে ছোট unACKed হয় তাহলে window সরে।"><b>ACK(n):</b> n mark করো, দরকারে window সরাও</li>
+      <li data-s="4" data-cap="Receiver: window-এর ভিতরের যেকোনো ঠিক packet ACK করে; out-of-order হলে buffer, in-order হলে একসাথে deliver।"><b>Receiver:</b> ACK + buffer + in-order deliver</li>
+    </ul>
+    <div class="dia">
+      <div class="gr h"><div>Sender</div><div>Action</div></div>
+      <div class="gr" data-s="1"><div>upper layer-এ data</div><div>window-এ জায়গা থাকলে <b>packet পাঠাও</b>, timer চালু</div></div>
+      <div class="gr red" data-s="2"><div>timeout(n)</div><div><b>শুধু packet n</b> আবার পাঠাও, timer restart</div></div>
+      <div class="gr grn" data-s="3"><div>ACK(n)</div><div>n ACKed mark; সবচেয়ে ছোট unACKed হলে <b>window সরাও</b></div></div>
+      <div class="gr h" data-s="4" style="margin-top:10px"><div>Receiver</div><div>Action</div></div>
+      <div class="gr grn" data-s="4"><div>pkt n ∈ [rcv_base, rcv_base+N−1]</div><div><b>ACK(n)</b>; out-of-order হলে buffer; in-order হলে এবং buffer-এর পরের গুলোসহ <b>deliver</b>, window সরাও</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 13 ============ -->
+<section id="sr-action" data-part="Part 3 · Selective Repeat" data-cap="SR in action — একই scenario, কিন্তু এবার শুধু pkt2 আবার যায়।">
+  <div class="kicker">Class 15 · Selective Repeat in action</div>
+  <h2>SR in action: শুধু pkt2 আবার</h2>
+  <div class="cols w">
+    <ul class="bul">
+      <li data-s="1" data-cap="আগের মতোই: pkt0, 1, 2, 3 পাঠানো, pkt2 হারালো।"><b>পাঠানো:</b> pkt0–3, pkt2 lost</li>
+      <li data-s="2" data-cap="Receiver ack0, ack1 দিলো; pkt3 buffer করে ack3 দিলো — GBN-এর মতো discard করলো না।"><b>pkt3:</b> buffer + ack3</li>
+      <li data-s="3" data-cap="pkt4, pkt5-ও buffer হলো, ack4 ও ack5 গেলো।"><b>pkt4, 5:</b> buffer + আলাদা ACK</li>
+      <li data-s="4" data-cap="Timeout শুধু pkt2-এর। শুধু pkt2 আবার যায়, ack2 আসে, আর receiver pkt2 থেকে 5 পর্যন্ত একসাথে deliver করে।"><b>timeout:</b> শুধু pkt2 আবার, তারপর deliver 2–5</li>
+    </ul>
+    <div class="dia">
+      <seq hosts="sender|receiver" w="640" ml="150" mr="150" rowh="30">
+        <msg f="0" t="1" y="0" dy="1.6" l="pkt0" lp="0.2" s="1"/>
+        <msg f="0" t="1" y="0.75" dy="1.6" l="pkt1" lp="0.2" s="1"/>
+        <msg f="0" t="1" y="1.5" dy="1.6" l="pkt2" lp="0.2" lost s="1"/>
+        <msg f="0" t="1" y="2.25" dy="1.6" l="pkt3" lp="0.2" s="1"/>
+        <note h="0" y="0.1" l="N = 4:|pkt0–3 পাঠায়" side="l" c="b" s="1"/>
+        <msg f="1" t="0" y="1.6" dy="1.6" l="ack0" lp="0.2" k="a" s="2"/>
+        <msg f="1" t="0" y="2.35" dy="1.6" l="ack1" lp="0.2" k="a" s="2"/>
+        <note h="1" y="3.85" l="pkt3 buffer" side="r" c="g" s="2"/>
+        <msg f="1" t="0" y="3.85" dy="1.6" l="ack3" lp="0.2" k="a" s="2"/>
+        <msg f="0" t="1" y="3.2" dy="1.6" l="pkt4" lp="0.2" s="3"/>
+        <msg f="0" t="1" y="3.95" dy="1.6" l="pkt5" lp="0.2" s="3"/>
+        <note h="1" y="5.4" l="pkt4, 5 buffer" side="r" c="g" s="3"/>
+        <msg f="1" t="0" y="4.8" dy="1.6" l="ack4" lp="0.2" k="a" s="3"/>
+        <msg f="1" t="0" y="5.55" dy="1.6" l="ack5" lp="0.2" k="a" s="3"/>
+        <note h="0" y="7.2" l="timeout!|শুধু pkt2" side="l" c="r" s="4"/>
+        <msg f="0" t="1" y="7.2" dy="1.6" l="pkt2" lp="0.2" hl s="4"/>
+        <msg f="1" t="0" y="8.8" dy="1.6" l="ack2" lp="0.2" k="a" s="4"/>
+        <note h="1" y="8.9" l="pkt2–5 একসাথে|deliver" side="r" c="g" s="4"/>
+      </seq>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 14 ============ -->
+<section id="sr-window" data-part="Part 3 · Selective Repeat" data-cap="ack2 এলে window কোথায় সরে? — নিজে ভাবো, তারপর ধাপে ধাপে দেখো।">
+  <div class="kicker">Class 15 · Selective Repeat</div>
+  <h2>ack2 এলে sender-এর window কী হয়?</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="ack2 আসার আগে: pkt2 এখনো unACKed — সবচেয়ে ছোট unACKed সে-ই, তাই window আটকে আছে।"><b>আগে:</b> send_base = 2 (pkt2 unACKed)</li>
+      <li data-s="2" data-cap="ack2 এলো। pkt2, 3, 4, 5 সবই এখন ACKed।"><b>ack2 আসে:</b> pkt2–5 সব ACKed</li>
+      <li data-s="3" data-cap="Window সরে সবচেয়ে ছোট unACKed sequence number-এ — এখন সেটা 6।"><b>Window:</b> সরে smallest unACKed-এ (6)</li>
+    </ul>
+    <div class="dia">
+      <div style="font-family:var(--mono);font-size:11px;color:var(--grey);letter-spacing:.1em;margin-bottom:2px" data-s="1">ack2 আসার আগে</div>
+      <win cells="aasaaannnn" start="0" n="4" base="2" next="6" legend="" s="1"></win>
+      <div style="font-family:var(--mono);font-size:11px;color:var(--grey);letter-spacing:.1em;margin:18px 0 2px" data-s="2">ack2 আসার পর</div>
+      <div data-s="2"><win cells="aaaaaauuuu" start="0" n="4" base="6" nl="" legend=""></win></div>
+      <div class="pillrow" style="margin:14px 0 0 0" data-s="3"><span class="pill">window → [6 … 9]</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 15 ============ -->
+<section id="gbn-vs-sr" data-part="Part 3 · Selective Repeat" data-cap="GBN আর SR পাশাপাশি — Knowledge Test #2 Q3-এর উত্তর।">
+  <div class="kicker">Class 15 · Recap</div>
+  <h2>GBN বনাম Selective Repeat</h2>
+  <div class="cols full">
+    <div class="dia" style="grid-column:1/-1">
+      <div class="gr h" style="grid-template-columns:1.1fr 1.2fr 1.2fr"><div style="border-right:1.5px solid var(--ink)"></div><div style="background:var(--pB);border-right:1.5px solid var(--ink)">Go-Back-N</div><div style="background:var(--pG)">Selective Repeat</div></div>
+      <div class="gr" data-s="1" style="grid-template-columns:1.1fr 1.2fr 1.2fr" data-cap="প্রথম পার্থক্য: ACK-এর ধরন — GBN cumulative, SR প্রতি packet আলাদা।"><div><b>ACK</b></div><div style="background:#fff">cumulative — ACK(n) মানে n পর্যন্ত সব</div><div>প্রতিটা packet-এর <b>individual</b> ACK</div></div>
+      <div class="gr" data-s="2" style="grid-template-columns:1.1fr 1.2fr 1.2fr" data-cap="দ্বিতীয় পার্থক্য: out-of-order packet — GBN discard করে, SR buffer করে।"><div><b>Out-of-order packet</b></div><div style="background:#fff"><b>discard</b> করে</div><div><b>buffer</b> করে রাখে</div></div>
+      <div class="gr" data-s="3" style="grid-template-columns:1.1fr 1.2fr 1.2fr" data-cap="তৃতীয় পার্থক্য: retransmission — GBN window-এর সব, SR শুধু হারানোটা।"><div><b>Timeout-এ retransmit</b></div><div style="background:#fff">n থেকে <b>সব</b> unACKed</div><div>শুধু <b>ওই একটা</b> packet</div></div>
+      <div class="gr" data-s="4" style="grid-template-columns:1.1fr 1.2fr 1.2fr" data-cap="চতুর্থ পার্থক্য: timer — GBN-এ একটা, SR-এ প্রতি packet-এ।"><div><b>Timer</b></div><div style="background:#fff">একটাই (oldest packet-এর)</div><div>প্রতি unACKed packet-এর <b>আলাদা</b></div></div>
+      <div class="gr" data-s="5" style="grid-template-columns:1.1fr 1.2fr 1.2fr" data-cap="পঞ্চম পার্থক্য: receiver-এর buffer — GBN-এ লাগে না, SR-এ লাগে।"><div><b>Receiver buffer</b></div><div style="background:#fff">লাগে না — শুধু expectedseqnum</div><div>লাগে — out-of-order রাখতে</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 16 PART 4 ============ -->
+<section id="part-4" class="dark divider" data-background-color="#1a1a1a" data-part="Part 4 · TCP পরিচিতি" data-cap="Part 4: Connection-oriented transport — TCP।">
+  <div class="kicker">Part 4</div>
+  <h1>TCP: connection-oriented transport</h1>
+  <div class="rule"></div>
+  <ol class="plist"></ol>
+</section>
+
+<!-- ============ 17 ============ -->
+<section id="tcp-overview" data-part="Part 4 · TCP পরিচিতি" data-cap="TCP-এর মূল বৈশিষ্ট্য — এক নজরে।">
+  <div class="kicker">Class 15 · TCP overview</div>
+  <h2>TCP overview</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="Point-to-point: একজন sender, একজন receiver। Multicast নেই।"><b>Point-to-point:</b> এক sender, এক receiver</li>
+      <li data-s="2" data-cap="Reliable, in-order byte stream: data-র মধ্যে message boundary নেই।"><b>Byte stream:</b> reliable, in-order</li>
+      <li data-s="3" data-cap="Pipelined: window size flow control আর congestion control ঠিক করে দেয়।"><b>Pipelined:</b> window = flow + congestion control</li>
+      <li data-s="4" data-cap="Full-duplex: একই connection-এ দুই দিকেই data যায়। MSS হলো এক segment-এ সর্বোচ্চ data।"><b>Full duplex:</b> দুই দিকে data, MSS সীমা</li>
+      <li data-s="5" data-cap="Connection-oriented: data পাঠানোর আগে handshake। আর flow controlled: sender receiver-কে overwhelm করে না।"><b>Connection-oriented</b> + flow controlled</li>
+    </ul>
+    <div class="dia">
+      <svg viewBox="0 0 620 360">
+        <g data-s="1">
+          <rect x="10" y="20" width="150" height="250" rx="8" class="o"/><text x="85" y="42" text-anchor="middle" class="mi b">Host A</text>
+          <rect x="460" y="20" width="150" height="250" rx="8" class="o"/><text x="535" y="42" text-anchor="middle" class="mi b">Host B</text>
+        </g>
+        <g data-s="2">
+          <rect x="30" y="60" width="110" height="36" rx="6" class="o b"/><text x="85" y="82" text-anchor="middle" class="b">application</text>
+          <rect x="480" y="60" width="110" height="36" rx="6" class="o b"/><text x="535" y="82" text-anchor="middle" class="b">application</text>
+          <rect x="30" y="130" width="110" height="36" rx="6" class="o" style="fill:#dde6f0;stroke:#3b6ea5"/><text x="85" y="153" text-anchor="middle" class="b">send buffer</text>
+          <rect x="480" y="190" width="110" height="36" rx="6" class="o" style="fill:#dde6f0;stroke:#3b6ea5"/><text x="535" y="213" text-anchor="middle" class="b">receive buffer</text>
+          <path class="ln" d="M85,96 V130" marker-end="url(#ah)"/><path class="ln" d="M535,190 V96" marker-end="url(#ah)"/>
+          <text x="95" y="118" class="m">write</text><text x="545" y="150" class="m">read</text>
+        </g>
+        <g data-s="3">
+          <path class="lB" d="M140,148 H480" marker-end="url(#ahB)"/><text x="310" y="140" text-anchor="middle" class="mi b tB">segment · ≤ MSS</text>
+          <path class="lB" d="M140,148 H480" opacity="0"/>
+          <rect x="190" y="154" width="40" height="14" rx="3" class="cS"/><rect x="236" y="154" width="40" height="14" rx="3" class="cS"/><rect x="282" y="154" width="40" height="14" rx="3" class="cS"/>
+          <text x="310" y="188" text-anchor="middle" class="m">pipelined — একসাথে অনেক segment</text>
+        </g>
+        <g data-s="4">
+          <path class="ln" d="M480,208 H140" marker-end="url(#ah)"/><text x="310" y="226" text-anchor="middle" class="mi b">ACK + data (উল্টো দিকে)</text>
+          <text x="310" y="250" text-anchor="middle" class="m">full duplex</text>
+        </g>
+        <g data-s="5">
+          <rect x="140" y="290" width="340" height="44" rx="8" class="dk"/><text x="310" y="310" text-anchor="middle" class="b w">SYN → SYN-ACK → ACK</text><text x="310" y="326" text-anchor="middle" class="m w" style="fill:#cfcec8">connection-oriented: আগে handshake, তারপর data</text>
+        </g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 18 ============ -->
+<section id="tcp-segment" data-part="Part 4 · TCP পরিচিতি" data-cap="TCP segment structure — প্রতিটা field কী কাজ করে।">
+  <div class="kicker">Class 15 · TCP segment structure</div>
+  <h2>TCP segment structure</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="Source ও destination port number: কোন process-এর সাথে কোন process কথা বলছে — multiplexing/demultiplexing-এর জন্য।"><b>Ports:</b> process চেনার জন্য</li>
+      <li data-s="2" data-cap="Sequence number আর acknowledgement number — byte-stream-এর পজিশন, reliable data transfer-এর জন্য।"><b>Seq # / ACK #:</b> byte stream-এর হিসাব</li>
+      <li data-s="3" data-cap="Header length, আর flag bit: URG, ACK, PSH, RST, SYN, FIN। ACK = acknowledgement field বৈধ; SYN, FIN, RST = connection setup ও teardown।"><b>Flags:</b> ACK · SYN · FIN · RST · PSH · URG</li>
+      <li data-s="4" data-cap="Receive window — flow control-এর জন্য receiver কত byte নিতে পারে। সাথে Internet checksum, আর urgent data pointer।"><b>rwnd, checksum:</b> flow control ও error detection</li>
+      <li data-s="5" data-cap="সবশেষে optional header field, তারপর application data।"><b>Options + data:</b> সবশেষে</li>
+    </ul>
+    <div class="dia">
+      <svg viewBox="0 0 600 380" style="font-family:var(--mono)">
+        <g class="m" style="font-size:10.5px">
+          <text x="20" y="14">0</text><text x="300" y="14" text-anchor="middle">16</text><text x="580" y="14" text-anchor="end">31</text>
+          <text x="10" y="14" opacity="0"> </text>
+        </g>
+        <g data-s="1">
+          <rect x="20" y="20" width="280" height="44" class="fb"/><text x="160" y="47" text-anchor="middle" class="mi b">source port #</text>
+          <rect x="300" y="20" width="280" height="44" class="fb"/><text x="440" y="47" text-anchor="middle" class="mi b">dest port #</text>
+        </g>
+        <g data-s="2">
+          <rect x="20" y="64" width="560" height="44" class="fb" style="fill:#dde6f0"/><text x="300" y="91" text-anchor="middle" class="mi b">sequence number</text>
+          <rect x="20" y="108" width="560" height="44" class="fb" style="fill:#dde6f0"/><text x="300" y="135" text-anchor="middle" class="mi b">acknowledgement number</text>
+        </g>
+        <g data-s="3">
+          <rect x="20" y="152" width="70" height="44" class="fb" style="fill:#f3ddd6"/><text x="55" y="171" text-anchor="middle" class="mi b" style="font-size:10px">head</text><text x="55" y="185" text-anchor="middle" class="mi b" style="font-size:10px">len</text>
+          <rect x="90" y="152" width="105" height="44" class="fb"/><text x="142" y="179" text-anchor="middle" class="m">not used</text>
+          <g style="font-size:11.5px" class="mi b">
+            <rect x="195" y="152" width="105" height="44" class="fb" style="fill:#f3ddd6"/>
+            <text x="204" y="179">U</text><text x="222" y="179">A</text><text x="240" y="179">P</text><text x="258" y="179">R</text><text x="276" y="179">S</text><text x="291" y="179">F</text>
+          </g>
+        </g>
+        <g data-s="4">
+          <rect x="300" y="152" width="280" height="44" class="fb" style="fill:#e2ede2"/><text x="440" y="179" text-anchor="middle" class="mi b">receive window (rwnd)</text>
+          <rect x="20" y="196" width="280" height="44" class="fb"/><text x="160" y="223" text-anchor="middle" class="mi b">Internet checksum</text>
+          <rect x="300" y="196" width="280" height="44" class="fb"/><text x="440" y="223" text-anchor="middle" class="mi b">urgent data pointer</text>
+        </g>
+        <g data-s="5">
+          <rect x="20" y="240" width="560" height="44" class="fb" style="fill:#ecebe6"/><text x="300" y="267" text-anchor="middle" class="mi b">options (variable length)</text>
+          <rect x="20" y="284" width="560" height="64" class="fb" style="fill:#fff"/><text x="300" y="312" text-anchor="middle" class="mi b">application data</text><text x="300" y="330" text-anchor="middle" class="m">(variable length)</text>
+        </g>
+        
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 19 ============ -->
+<section id="tcp-seqack" data-part="Part 4 · TCP পরিচিতি" data-cap="Sequence number ও ACK number কীভাবে কাজ করে।">
+  <div class="kicker">Class 15 · TCP sequence &amp; ACK numbers</div>
+  <h2>TCP sequence number ও ACK number</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="TCP data-কে byte stream হিসেবে দেখে। Sequence number মানে segment-এর প্রথম data byte-এর 'byte-stream number'।"><b>Seq #:</b> segment-এর প্রথম byte-এর নম্বর</li>
+      <li data-s="2" data-cap="Acknowledgement number মানে 'আমি এরপর যে byte-টা আশা করছি'। অর্থাৎ ACK = 100 মানে 99 পর্যন্ত সব পেয়েছি।"><b>ACK #:</b> পরের যে byte চাই</li>
+      <li data-s="3" data-cap="TCP-এর ACK cumulative — GBN-এর মতো। মাঝে ফাঁক থাকলে পরের byte পর্যন্তই ACK দেয়।"><b>Cumulative:</b> ফাঁকের আগ পর্যন্তই ACK</li>
+      <li data-s="4" data-cap="Out-of-order segment-এর ব্যাপারে TCP spec কিছু বলেনি। বাস্তবে receiver সাধারণত buffer করে রাখে।"><b>Out-of-order:</b> spec বলে না, receiver সাধারণত buffer করে</li>
+    </ul>
+    <div class="dia">
+      <svg viewBox="0 0 600 240">
+        <text x="20" y="22" class="mi b" data-s="1">file: byte stream</text>
+        <g data-s="1">
+          <rect x="20" y="34" width="140" height="44" class="cA"/><rect x="164" y="34" width="140" height="44" class="cA"/><rect x="308" y="34" width="140" height="44" class="cS"/><rect x="452" y="34" width="128" height="44" class="cU"/>
+          <text x="90" y="62" text-anchor="middle" class="mi">0 – 999</text><text x="234" y="62" text-anchor="middle" class="mi">1000 – 1999</text><text x="378" y="62" text-anchor="middle" class="mi">2000 – 2999</text><text x="516" y="62" text-anchor="middle" class="mi">3000 – …</text>
+          <text x="20" y="98" class="m">seg 1: Seq = 0</text><text x="164" y="98" class="m">seg 2: Seq = 1000</text><text x="308" y="98" class="m">seg 3: Seq = 2000</text>
+        </g>
+        <g data-s="2">
+          
+          <rect x="20" y="148" width="560" height="46" rx="8" class="eqbox" style="fill:#e2ede2;stroke:#4a7c4e;stroke-width:1.5"/>
+          <text x="36" y="168" class="mi b">receiver যদি seg 1 পায়</text>
+          <text x="36" y="184" class="mi">→ ACK = 1000  (পরের চাওয়া byte)</text>
+        </g>
+        <g data-s="3">
+          <rect x="20" y="204" width="560" height="30" rx="8" style="fill:#f3ddd6;stroke:#b4533f;stroke-width:1.5"/>
+          <text x="36" y="224" class="mi">seg 2 হারালে, seg 3 এলেও ACK = 1000 থাকে (ফাঁক!)</text>
+        </g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 20 ============ -->
+<section id="tcp-telnet" data-part="Part 4 · TCP পরিচিতি" data-cap="Telnet-এর উদাহরণে seq # আর ACK # একসাথে — piggybacked ACK।">
+  <div class="kicker">Class 15 · TCP seq / ACK example</div>
+  <h2>Simple telnet scenario</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="Host A-র user 'C' টাইপ করলো। A পাঠায় Seq=42, ACK=79, data='C'।"><b>A → B:</b> Seq = 42, ACK = 79, 'C'</li>
+      <li data-s="2" data-cap="B 'C' পেয়ে ACK দেয়: ACK=43 — কারণ 42-এর পরের byte 43। একই segment-এ 'C' echo করে। এটাই piggybacked ACK।"><b>B → A:</b> Seq = 79, ACK = 43, 'C'</li>
+      <li data-s="3" data-cap="A echo করা 'C' পেয়ে ACK দেয়: ACK=80 — কারণ B-র Seq ছিল 79, পরের byte 80।"><b>A → B:</b> Seq = 43, ACK = 80</li>
+    </ul>
+    <div class="dia">
+      <seq hosts="Host A|Host B" w="620" ml="190" mr="190" rowh="40">
+        <note h="0" y="0" l="user types 'C'" side="l" c="b" s="1"/>
+        <msg f="0" t="1" y="0.2" dy="1.6" l="Seq=42, ACK=79, data='C'" s="1"/>
+        <note h="1" y="1.8" l="host ACKs receipt of 'C',|echoes back 'C'" side="r" c="g" s="2"/>
+        <msg f="1" t="0" y="2.0" dy="1.6" l="Seq=79, ACK=43, data='C'" k="a" s="2"/>
+        <note h="0" y="3.6" l="host ACKs receipt|of echoed 'C'" side="l" c="b" s="3"/>
+        <msg f="0" t="1" y="3.8" dy="1.6" l="Seq=43, ACK=80" s="3"/>
+      </seq>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 21 PART 5 ============ -->
+<section id="part-5" class="dark divider" data-background-color="#1a1a1a" data-part="Part 5 · Practice" data-cap="Part 5: study guide-এর প্রশ্ন।">
+  <div class="kicker">Part 5</div>
+  <h1>Practice questions</h1>
+  <div class="rule"></div>
+  <ol class="plist"></ol>
+</section>
+
+<!-- ============ 22 ============ -->
+<section id="practice" data-part="Part 5 · Practice" data-cap="Study guide · Knowledge Test #2 (Q2–Q4) — আগে নিজে ভাবো, তারপর Show answer।">
+  <div class="kicker">Study guide · Knowledge Test #2</div>
+  <h2>Practice questions</h2>
+  <div class="qa">
+    <div class="q" data-s="1" data-cap="Q2 (Knowledge Test #2): pipelined বনাম non-pipelined protocol।">
+      <div class="qn">Q2</div>
+      <div class="qt">Non-pipelined ও pipelined reliable protocol-এর উদাহরণ দাও। মূল পার্থক্য কী?</div>
+      <button>Show answer</button>
+      <div class="ans"><div><ul>
+        <li><b>Non-pipelined:</b> stop-and-wait (rdt3.0)। <b>Pipelined:</b> Go-Back-N, Selective Repeat।</li>
+        <li><b>পার্থক্য:</b> stop-and-wait একসময় একটাই packet পাঠায়, ACK না আসা পর্যন্ত বসে থাকে। Pipelined একসাথে N টা packet in-flight রাখে।</li>
+        <li>ফলে pipelined-এ <b>utilization বাড়ে</b> (N গুণ), কিন্তু <b>seq # range</b> ও <b>buffering</b> বাড়াতে হয়।</li>
+      </ul></div></div>
+    </div>
+    <div class="q" data-s="2" data-cap="Q3: GBN আর SR-এর 3টা পার্থক্য।">
+      <div class="qn">Q3</div>
+      <div class="qt">Go-Back-N আর Selective Repeat-এর 3টা আলাদা পার্থক্য লিখো।</div>
+      <button>Show answer</button>
+      <div class="ans"><div><ul>
+        <li><b>ACK:</b> GBN cumulative ACK; SR প্রতিটা packet-এর individual ACK।</li>
+        <li><b>Out-of-order packet:</b> GBN discard করে; SR receiver-এ buffer করে।</li>
+        <li><b>Retransmission:</b> timeout-এ GBN n থেকে সব unACKed আবার পাঠায়; SR শুধু হারানো packet।</li>
+        <li><b>Timer:</b> GBN-এ একটা (oldest); SR-এ প্রতি packet-এ আলাদা।</li>
+      </ul></div></div>
+    </div>
+    <div class="q" data-s="3" data-cap="Q4 / Exercise 1: A → B → C, GBN (N = 4) আর SR (N = 3) timing diagram — পদ্ধতি দেখো।">
+      <div class="qn">Q4</div>
+      <div class="qt">A → B → C — AB link-এ GBN (N=4), BC link-এ SR (N=3)। A-র প্রথম 8 packet C-তে পৌঁছানো পর্যন্ত timing diagram আঁকো। B-তে প্রথমবারে 3য় ও 5ম packet error; C-তে 4র্থ packet error।</div>
+      <button>Show answer</button>
+      <div class="ans"><div><ul>
+        <li><b>পদ্ধতি:</b> প্রতিটা link-এর জন্য আলাদা timeline আঁকো — B একসাথে receiver (A থেকে) ও sender (C-র দিকে)।</li>
+        <li><b>AB (GBN, N=4):</b> কোনো packet error হলে তার পরের out-of-order packet discard হয়, শেষ in-order packet-এর ACK আবার যায়; timeout-এ ওই packet থেকে সব আবার।</li>
+        <li><b>BC (SR, N=3):</b> error packet ছাড়া বাকিগুলো buffer ও আলাদা ACK; timeout-এ শুধু error packet আবার।</li>
+        <li><b>মনে রাখো:</b> B শুধু <i>ঠিকভাবে পাওয়া ও in-order</i> packet C-কে forward করে — তাই AB-তে দেরি হলে BC-তেও দেরি হয়।</li>
+      </ul></div></div>
+    </div>
+    <div class="q" data-s="4" data-cap="Q5: GBN আর SR-এ k-bit sequence number হলে window size-এর সীমা কত?">
+      <div class="qn">Q5</div>
+      <div class="qt">GBN-এ k-bit sequence number ব্যবহার করলে সর্বোচ্চ কয়টা sequence number? Window size N-এর সীমা কত?</div>
+      <button>Show answer</button>
+      <div class="ans"><div><ul>
+        <li>k-bit ⇒ seq # <b>0 থেকে 2<sup>k</sup>−1</b>, মোট 2<sup>k</sup> টা (মান ঘুরে ঘুরে আসে — modulo)।</li>
+        <li>GBN-এ <b>N ≤ 2<sup>k</sup>−1</b> (বই অনুযায়ী); SR-এ <b>N ≤ 2<sup>k−1</sup></b> — নইলে নতুন আর পুরনো packet গুলিয়ে যায়।</li>
+      </ul></div></div>
+    </div>
+  </div>
+</section>
+
+</div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+<script src="../../shared/course.js"></script>
+<script src="../../shared/diagrams.js"></script>
+<script src="../../shared/deck.js"></script>
+<script>Deck.start({ cls: 15 });</script>
+</body>
+</html>
