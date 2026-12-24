@@ -15,7 +15,7 @@
   <div class="tgrid">
     <div>
       <div class="kicker">CSE 323 · Chapter 6 · Class 24</div>
-      <h1>MAC, ARP,<br>switches &amp;<br>a web request</h1>
+      <h1>MAC, ARP,<br>switches &amp;<br>web request</h1>
       <div class="rule"></div>
       <div class="sub">link-layer addressing · ARP · Ethernet · switch learning · retrospective</div>
       <div class="learn"><span class="lk">আজ শিখবো</span>
@@ -23,7 +23,7 @@
         Ethernet frame আর switch-এর self-learning<br>
         একটা web page request-এ সব layer একসাথে — final review
       </div>
-      <div class="course">Study guide Ch. 6 (6.4, 6.7) + বইয়ের Ch. 6.4, 6.7 — ⚠ লেকচার স্লাইড ফাইলে নেই; যেসব অংশ বই থেকে, সেখানে চিহ্ন আছে<br>→ / Space: পরের ধাপ · ←: আগের ধাপ · M: সব slide · R: আবার দেখাও</div>
+      <div class="course">Study guide Ch. 6 + বই 6.4, 6.7 — বই থেকে নেওয়া অংশে লাল চিহ্ন আছে<br>→ / Space: পরের ধাপ · ←: আগের ধাপ · M: সব slide · R: আবার দেখাও</div>
     </div>
     <div class="tl" data-fill></div>
   </div>
@@ -77,14 +77,12 @@
       <li data-s="5" data-cap="B-র reply পেয়ে A তার ARP table-এ লিখে রাখে, তারপর frame পাঠায়। ARP plug-and-play — admin লাগে না।"><b>A table-এ লিখে</b> তারপর frame পাঠায়</li>
     </ul>
     <div class="dia">
-      <seq hosts="A|B|C" w="640" ml="110" mr="110" rowh="46">
-        <note h="0" y="0" l="A: B-র IP জানি,|MAC নেই" side="l" c="b" s="1"/>
-        <msg f="0" t="1" y="0.8" dy="0.9" l="ARP query: “B-র MAC কত?”" lp="0.3" s="4"/>
-        <msg f="0" t="2" y="1.0" dy="1.1" l="" s="4"/>
-        <note h="2" y="1.5" l="IP মেলে না|⇒ উপেক্ষা" side="r" c="m" s="4"/>
-        <msg f="1" t="0" y="2.6" dy="0.9" l="ARP reply: B-র MAC (unicast)" lp="0.4" k="a" s="4"/>
-        <note h="0" y="3.7" l="ARP table-এ লেখে" side="l" c="g" s="5"/>
-        <msg f="0" t="1" y="4.4" dy="0.9" l="data frame → B-র MAC" lp="0.3" s="5"/>
+      <seq hosts="A|B|C" w="640" ml="60" mr="130" rowh="52">
+        <msg f="0" t="1" y="0.4" dy="0" l="ARP query: B-র MAC কত?" lp="0.5" s="4"/>
+        <msg f="0" t="2" y="1.4" dy="0" l="একই query, broadcast" lp="0.78" s="4"/>
+        <note h="2" y="1.95" l="IP মেলে না ⇒ উপেক্ষা" side="r" c="m" s="4"/>
+        <msg f="1" t="0" y="3.0" dy="0" l="ARP reply: B-র MAC (unicast)" lp="0.5" k="a" s="4"/>
+        <msg f="0" t="1" y="4.4" dy="0" l="data frame → B-র MAC" lp="0.5" s="5"/>
       </seq>
     </div>
   </div>
@@ -279,16 +277,16 @@
     </ul>
     <div class="dia">
       <seq hosts="Laptop|Router|DNS server|Web server" w="640" ml="70" mr="60" rowh="30">
-        <msg f="0" t="1" y="0" dy="0.8" l="DHCP request" lp="0.5" s="1"/>
-        <msg f="1" t="0" y="0.9" dy="0.8" l="DHCP ACK" lp="0.5" k="a" s="1"/>
-        <msg f="0" t="1" y="2" dy="0.8" l="ARP query" lp="0.5" s="2"/>
-        <msg f="1" t="0" y="2.9" dy="0.8" l="ARP reply" lp="0.5" k="a" s="2"/>
-        <msg f="0" t="2" y="4" dy="1.2" l="DNS query" lp="0.3" s="3"/>
-        <msg f="2" t="0" y="5.3" dy="1.2" l="DNS reply (IP)" lp="0.3" k="a" s="3"/>
-        <msg f="0" t="3" y="6.8" dy="1.4" l="TCP SYN" lp="0.2" s="4"/>
-        <msg f="3" t="0" y="8.3" dy="1.4" l="SYNACK" lp="0.2" k="a" s="4"/>
-        <msg f="0" t="3" y="9.8" dy="1.4" l="HTTP GET" lp="0.2" s="5"/>
-        <msg f="3" t="0" y="11.3" dy="1.4" l="HTTP reply (page)" lp="0.2" k="a" s="5"/>
+        <msg f="0" t="1" y="0.2" dy="0" l="DHCP request" lp="0.5" s="1"/>
+        <msg f="1" t="0" y="1.2" dy="0" l="DHCP ACK" lp="0.5" k="a" s="1"/>
+        <msg f="0" t="1" y="2.2" dy="0" l="ARP query" lp="0.5" s="2"/>
+        <msg f="1" t="0" y="3.2" dy="0" l="ARP reply" lp="0.5" k="a" s="2"/>
+        <msg f="0" t="2" y="4.2" dy="0" l="DNS query" lp="0.75" s="3"/>
+        <msg f="2" t="0" y="5.2" dy="0" l="DNS reply (IP)" lp="0.25" k="a" s="3"/>
+        <msg f="0" t="3" y="6.2" dy="0" l="TCP SYN" lp="0.84" s="4"/>
+        <msg f="3" t="0" y="7.2" dy="0" l="SYNACK" lp="0.16" k="a" s="4"/>
+        <msg f="0" t="3" y="8.2" dy="0" l="HTTP GET" lp="0.84" s="5"/>
+        <msg f="3" t="0" y="9.2" dy="0" l="HTTP reply (page)" lp="0.16" k="a" s="5"/>
       </seq>
     </div>
   </div>

@@ -63,7 +63,7 @@
           <rect x="230" y="90" width="140" height="70" rx="10" class="o"/><text x="300" y="130" text-anchor="middle" class="b">router</text>
           <path class="ln" d="M230,115 H120" /><circle cx="230" cy="115" r="5" fill="#b4533f"/><text x="120" y="108" class="mi">223.1.1.4</text>
           <path class="ln" d="M370,105 H480"/><circle cx="370" cy="105" r="5" fill="#b4533f"/><text x="480" y="98" text-anchor="end" class="mi">223.1.2.9</text>
-          <path class="ln" d="M370,140 H480"/><circle cx="370" cy="140" r="5" fill="#b4533f"/><text x="480" y="160" text-anchor="end" class="mi">223.1.3.1</text>
+          <path class="ln" d="M370,140 H480"/><circle cx="370" cy="140" r="5" fill="#b4533f"/><text x="480" y="160" text-anchor="end" class="mi">223.1.3.27</text>
         </g>
         <g data-s="3"><text x="300" y="182" text-anchor="middle" class="mi tR">router: তিনটা interface = তিনটা IP address</text></g>
       </svg>
@@ -85,23 +85,26 @@
     <div class="dia">
       <svg viewBox="0 0 600 340">
         <g data-s="1">
-          <ellipse cx="120" cy="90" rx="105" ry="62" class="oB"/>
-          <text x="120" y="60" text-anchor="middle" class="m">223.1.1.1</text><text x="62" y="102" text-anchor="middle" class="m">223.1.1.2</text><text x="178" y="102" text-anchor="middle" class="m">223.1.1.3</text>
+          <ellipse cx="110" cy="80" rx="100" ry="56" class="oB"/>
+          <text x="75" y="60" text-anchor="middle" class="m">223.1.1.1</text><text x="145" y="60" text-anchor="middle" class="m">223.1.1.2</text>
+          <text x="75" y="92" text-anchor="middle" class="m">223.1.1.3</text><text x="147" y="92" text-anchor="middle" class="m b tB">223.1.1.4</text>
+          <rect x="250" y="130" width="100" height="44" rx="8" class="dk"/><text x="300" y="158" text-anchor="middle" class="b w">router</text>
+          <path class="ln" d="M187,116 L250,146"/>
         </g>
         <g data-s="3">
-          <ellipse cx="480" cy="90" rx="105" ry="62" class="oG"/>
-          <text x="480" y="60" text-anchor="middle" class="m">223.1.2.1</text><text x="425" y="102" text-anchor="middle" class="m">223.1.2.2</text><text x="540" y="102" text-anchor="middle" class="m">223.1.2.9</text>
-          <ellipse cx="300" cy="270" rx="105" ry="55" class="oR"/>
-          <text x="300" y="258" text-anchor="middle" class="m">223.1.3.27</text><text x="245" y="292" text-anchor="middle" class="m">223.1.3.1</text><text x="355" y="292" text-anchor="middle" class="m">223.1.3.2</text>
+          <ellipse cx="490" cy="80" rx="100" ry="56" class="oG"/>
+          <text x="455" y="60" text-anchor="middle" class="m">223.1.2.1</text><text x="525" y="60" text-anchor="middle" class="m">223.1.2.2</text>
+          <text x="490" y="94" text-anchor="middle" class="m b tG">223.1.2.9</text>
+          <path class="ln" d="M413,116 L350,146"/>
+          <ellipse cx="300" cy="278" rx="100" ry="50" class="oR"/>
+          <text x="300" y="256" text-anchor="middle" class="m b tR">223.1.3.27</text>
+          <text x="250" y="290" text-anchor="middle" class="m">223.1.3.1</text><text x="350" y="290" text-anchor="middle" class="m">223.1.3.2</text>
+          <path class="ln" d="M300,174 V228"/>
         </g>
-        <g data-s="1">
-          <rect x="250" y="130" width="100" height="44" rx="8" class="dk"/><text x="300" y="158" text-anchor="middle" class="b w">router</text>
-          <path class="ln" d="M215,95 L250,145"/><text x="225" y="140" class="m">.4</text>
-        </g>
-        <g data-s="3"><path class="ln" d="M350,145 L385,95"/><path class="ln" d="M300,174 V215"/></g>
-        <text x="120" y="170" text-anchor="middle" class="mi b tB" data-s="4">223.1.1.0/24</text>
-        <text x="480" y="170" text-anchor="middle" class="mi b tG" data-s="4">223.1.2.0/24</text>
-        <text x="300" y="215" text-anchor="middle" class="mi b tR" data-s="4" dx="85">223.1.3.0/24</text>
+        <text x="110" y="162" text-anchor="middle" class="mi b tB" data-s="4">223.1.1.0/24</text>
+        <text x="490" y="162" text-anchor="middle" class="mi b tG" data-s="4">223.1.2.0/24</text>
+        <text x="415" y="276" class="mi b tR" data-s="4">223.1.3.0/24</text>
+        <text x="415" y="304" class="m" data-s="1">bold = router interface</text>
       </svg>
     </div>
   </div>
@@ -324,16 +327,16 @@
     </ul>
     <div class="dia">
       <svg viewBox="0 0 600 340">
-        <rect x="20" y="110" width="110" height="80" rx="8" class="o"/><text x="75" y="156" text-anchor="middle" class="b">laptop</text>
-        <rect x="400" y="110" width="150" height="80" rx="8" class="dk"/><text x="475" y="146" text-anchor="middle" class="b w">router</text><text x="475" y="166" text-anchor="middle" class="mw">DHCP server built-in</text>
+        <rect x="20" y="110" width="110" height="100" rx="8" class="o"/><text x="75" y="166" text-anchor="middle" class="b">laptop</text>
+        <rect x="400" y="110" width="150" height="100" rx="8" class="dk"/><text x="475" y="156" text-anchor="middle" class="b w">router</text><text x="475" y="176" text-anchor="middle" class="mw">DHCP server built-in</text>
         <g data-s="4"><path class="lB" d="M130,130 H398" marker-end="url(#ahB)"/><text x="264" y="120" text-anchor="middle" class="mi tB">DHCP request</text>
           <g transform="translate(160,138)"><rect width="200" height="22" class="oB"/><rect x="6" y="4" width="188" height="14" class="oG"/><rect x="12" y="7" width="176" height="8" class="oR"/></g>
-          <text x="260" y="180" text-anchor="middle" class="m">Ethernet ⊃ IP ⊃ UDP ⊃ DHCP</text></g>
-        <g data-s="5"><path class="lG" d="M398,170 H132" marker-end="url(#ahB)"/></g>
-        <g data-s="1"><rect x="150" y="226" width="130" height="30" rx="6" class="oB"/><text x="215" y="246" text-anchor="middle" class="m b">first-hop router</text></g>
-        <g data-s="2"><rect x="290" y="226" width="130" height="30" rx="6" class="oG"/><text x="355" y="246" text-anchor="middle" class="m b">DNS server</text></g>
-        <g data-s="3"><rect x="430" y="226" width="120" height="30" rx="6" class="oR"/><text x="490" y="246" text-anchor="middle" class="m b">network mask</text></g>
-        <g data-s="5"><rect x="20" y="226" width="120" height="30" rx="6" class="o"/><text x="80" y="246" text-anchor="middle" class="m b">my IP address</text></g>
+          <text x="265" y="178" text-anchor="middle" class="m">Ethernet ⊃ IP ⊃ UDP ⊃ DHCP</text></g>
+        <g data-s="5"><path class="lG" d="M398,198 H132" marker-end="url(#ahg)"/><text x="264" y="216" text-anchor="middle" class="mi tG">DHCP ACK</text></g>
+        <g data-s="1"><rect x="150" y="244" width="130" height="30" rx="6" class="oB"/><text x="215" y="264" text-anchor="middle" class="m b">first-hop router</text></g>
+        <g data-s="2"><rect x="290" y="244" width="130" height="30" rx="6" class="oG"/><text x="355" y="264" text-anchor="middle" class="m b">DNS server</text></g>
+        <g data-s="3"><rect x="430" y="244" width="120" height="30" rx="6" class="oR"/><text x="490" y="264" text-anchor="middle" class="m b">network mask</text></g>
+        <g data-s="5"><rect x="20" y="244" width="120" height="30" rx="6" class="o"/><text x="80" y="264" text-anchor="middle" class="m b">my IP address</text></g>
       </svg>
     </div>
   </div>
