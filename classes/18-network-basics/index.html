@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Class 18 — Network layer basics, IPv4 datagram & fragmentation</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css">
+<link rel="stylesheet" href="../../shared/theme.css">
+</head>
+<body>
+<div class="reveal"><div class="slides">
+
+<!-- ============ 01 TITLE ============ -->
+<section id="title" class="dark" data-background-color="#1a1a1a" data-cap="Class 18 শুরু — → বা Space চাপো পরের ধাপের জন্য।">
+  <div class="tgrid">
+    <div>
+      <div class="kicker">CSE 323 · Chapter 4 · Class 18</div>
+      <h1>Network layer<br>basics</h1>
+      <div class="rule"></div>
+      <div class="sub">forwarding · routing · longest prefix match · IPv4 datagram · fragmentation</div>
+      <div class="learn"><span class="lk">আজ শিখবো</span>
+        Forwarding আর routing-এর পার্থক্য, data plane বনাম control plane<br>
+        Router কীভাবে longest prefix match দিয়ে output port বের করে<br>
+        IPv4 datagram-এর fields আর fragmentation — worked examples
+      </div>
+      <div class="course">Computer Networking: A Top-Down Approach · Network Layer slides 2–13, 32–33<br>→ / Space: পরের ধাপ · ←: আগের ধাপ · M: সব slide · R: আবার দেখাও</div>
+    </div>
+    <div class="tl" data-fill></div>
+  </div>
+</section>
+
+<!-- ============ 02 PART 1 ============ -->
+<section id="part-1" class="dark divider" data-background-color="#1a1a1a" data-part="Part 1 · Network layer services" data-cap="Part 1: network layer কী করে — forwarding আর routing।">
+  <div class="kicker">Part 1</div>
+  <h1>Network layer services</h1>
+  <div class="rule"></div>
+  <ol class="plist"></ol>
+</section>
+
+<!-- ============ 03 ============ -->
+<section id="nl-services" data-part="Part 1 · Network layer services" data-cap="Network layer-এর কাজ: segment-কে sender থেকে receiver পর্যন্ত পৌঁছে দেওয়া।">
+  <div class="kicker">Class 18 · Network-layer services</div>
+  <h2>Network layer: host থেকে host</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="Sender transport layer-এর segment নিয়ে datagram-এ encapsulate করে, link layer-কে দেয়।"><b>Sender:</b> segment → datagram</li>
+      <li data-s="2" data-cap="Network layer protocol হোস্ট ও router — প্রতিটা Internet device-এই আছে।"><b>প্রতিটা device-এ</b> network layer আছে</li>
+      <li data-s="3" data-cap="Router পথের প্রতিটা datagram-এর IP header field পড়ে, input port থেকে output port-এ পাঠায়।"><b>Router:</b> header দেখে next link-এ পাঠায়</li>
+      <li data-s="4" data-cap="Receiver datagram থেকে segment বের করে transport layer-কে পৌঁছে দেয়।"><b>Receiver:</b> segment → transport layer</li>
+    </ul>
+    <div class="dia">
+      <svg viewBox="0 0 600 340">
+        <g data-s="1">
+          <rect x="20" y="60" width="110" height="170" rx="8" class="o"/><text x="75" y="52" text-anchor="middle" class="mi b">Host A</text>
+          <rect x="34" y="76" width="82" height="30" rx="5" class="og"/><text x="75" y="96" text-anchor="middle" class="m">application</text>
+          <rect x="34" y="112" width="82" height="30" rx="5" class="oB"/><text x="75" y="132" text-anchor="middle" class="m">transport</text>
+          <rect x="34" y="148" width="82" height="30" rx="5" class="oR"/><text x="75" y="168" text-anchor="middle" class="m b">network</text>
+          <rect x="34" y="184" width="82" height="30" rx="5" class="og"/><text x="75" y="204" text-anchor="middle" class="m">link / phy</text>
+        </g>
+        <g data-s="2">
+          <rect x="470" y="60" width="110" height="170" rx="8" class="o"/><text x="525" y="52" text-anchor="middle" class="mi b">Host B</text>
+          <rect x="484" y="76" width="82" height="30" rx="5" class="og"/><text x="525" y="96" text-anchor="middle" class="m">application</text>
+          <rect x="484" y="112" width="82" height="30" rx="5" class="oB"/><text x="525" y="132" text-anchor="middle" class="m">transport</text>
+          <rect x="484" y="148" width="82" height="30" rx="5" class="oR"/><text x="525" y="168" text-anchor="middle" class="m b">network</text>
+          <rect x="484" y="184" width="82" height="30" rx="5" class="og"/><text x="525" y="204" text-anchor="middle" class="m">link / phy</text>
+          <rect x="190" y="130" width="90" height="70" rx="8" class="o"/><text x="235" y="122" text-anchor="middle" class="mi b">router</text>
+          <rect x="203" y="148" width="64" height="24" rx="5" class="oR"/><text x="235" y="164" text-anchor="middle" class="m b">network</text>
+          <rect x="203" y="176" width="64" height="18" rx="5" class="og"/>
+          <rect x="330" y="130" width="90" height="70" rx="8" class="o"/><text x="375" y="122" text-anchor="middle" class="mi b">router</text>
+          <rect x="343" y="148" width="64" height="24" rx="5" class="oR"/><text x="375" y="164" text-anchor="middle" class="m b">network</text>
+          <rect x="343" y="176" width="64" height="18" rx="5" class="og"/>
+        </g>
+        <g data-s="1"><path class="lB" d="M116,163 H140 V250 H505 V218" marker-end="url(#ahB)"/><text x="300" y="268" text-anchor="middle" class="mi tB">datagram — host থেকে host</text></g>
+        <g data-s="3"><rect x="186" y="126" width="98" height="78" rx="10" class="red-o"/><rect x="326" y="126" width="98" height="78" rx="10" class="red-o"/>
+          <text x="300" y="304" text-anchor="middle" class="mi tR">প্রতিটা router IP header পড়ে</text></g>
+        <g data-s="4"><rect x="480" y="108" width="92" height="38" rx="8" class="red-o"/></g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 04 ============ -->
+<section id="fwd-vs-routing" data-part="Part 1 · Network layer services" data-cap="দুটো মূল কাজ: forwarding আর routing — একটা এক router-এর, একটা পুরো পথের।">
+  <div class="kicker">Class 18 · Two key functions</div>
+  <h2>Forwarding বনাম routing</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="Forwarding: একটা packet router-এর input link থেকে ঠিক output link-এ সরানো — প্রতি packet-এ, খুব দ্রুত।"><b>Forwarding:</b> input link → সঠিক output link</li>
+      <li data-s="2" data-cap="Routing: source থেকে destination পর্যন্ত কোন পথ নেওয়া হবে সেটা ঠিক করা — routing algorithm এটা করে।"><b>Routing:</b> source → destination পথ ঠিক করা</li>
+      <li data-s="3" data-cap="Routing algorithm forwarding table বানায়; forwarding সেই table দেখেই চলে।"><b>সম্পর্ক:</b> routing → table → forwarding</li>
+      <li data-s="4" data-cap="Analogy: ভ্রমণের আগে পথ ঠিক করা হলো routing; একটা মোড় পার হওয়া হলো forwarding।"><b>Analogy:</b> ট্রিপ plan = routing, মোড় পার = forwarding</li>
+    </ul>
+    <div class="dia">
+      <svg viewBox="0 0 600 340">
+        <rect x="200" y="30" width="200" height="50" rx="8" class="dk" data-s="2"/><text x="300" y="60" text-anchor="middle" class="b w" data-s="2">routing algorithm</text>
+        <path class="lR" d="M300,80 V120" marker-end="url(#ahR)" data-s="3"/>
+        <text x="312" y="105" class="mi tR" data-s="3">fills</text>
+        <g data-s="3"><rect x="220" y="124" width="160" height="56" rx="8" class="oR"/><text x="300" y="148" text-anchor="middle" class="b">forwarding table</text><text x="300" y="166" text-anchor="middle" class="m">dest → output link</text></g>
+        <g data-s="1">
+          <rect x="190" y="220" width="220" height="80" rx="10" class="o"/><text x="300" y="266" text-anchor="middle" class="b big">router</text>
+          <path class="lB" d="M40,250 H188" marker-end="url(#ahB)"/><text x="40" y="238" class="mi tB">input link</text>
+          <path class="lB" d="M412,250 H560" marker-end="url(#ahB)"/><text x="560" y="238" text-anchor="end" class="mi tB">output link</text>
+        </g>
+        <path class="lg dash" d="M300,184 V218" data-s="3"/>
+        <g data-s="4"><rect x="20" y="304" width="560" height="30" rx="8" style="fill:#e2ede2;stroke:#4a7c4e;stroke-width:1.5"/><text x="300" y="324" text-anchor="middle" class="mi b">trip plan = routing · interchange পার হওয়া = forwarding</text></g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 05 ============ -->
+<section id="planes" data-part="Part 1 · Network layer services" data-cap="Network layer-এর দুটো plane: data plane আর control plane।">
+  <div class="kicker">Class 18 · Data plane, control plane</div>
+  <h2>Data plane বনাম control plane</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="Data plane: প্রতিটা router-এর নিজের কাজ — datagram input port-এ এলে কোন output port-এ যাবে।"><b>Data plane:</b> প্রতি router-এর local কাজ</li>
+      <li data-s="2" data-cap="Header-এর মান দেখে (যেমন destination address) output port ঠিক হয়।"><b>ভিত্তি:</b> arriving packet-এর header value</li>
+      <li data-s="3" data-cap="Control plane: পুরো network-এর logic — datagram কোন পথে source থেকে destination যাবে।"><b>Control plane:</b> network-wide logic</li>
+      <li data-s="4" data-cap="দুই approach: প্রচলিত routing algorithm (router-এ চলে) আর SDN (দূরের server-এ চলে)।"><b>দুই approach:</b> routing algorithm · SDN</li>
+    </ul>
+    <div class="dia">
+      <div class="cmp">
+        <div class="card" data-s="1"><div class="ch" style="font-size:22px">Data plane</div><div class="cs">local, per-router</div>
+          <div class="it">datagram কোন output port-এ যাবে</div><div class="it" data-s="2">header field-এর মান দিয়ে</div></div>
+        <div class="card" data-s="3"><div class="ch" style="font-size:22px">Control plane</div><div class="cs">network-wide logic</div>
+          <div class="it">end-to-end পথ ঠিক করা</div></div>
+      </div>
+      <div class="cmp" style="margin-top:14px" data-s="4">
+        <div class="obox blue"><b>Traditional</b><br>routing algorithms প্রতিটা router-এ implement করা</div>
+        <div class="obox red"><b>SDN</b><br>(remote) server-এ implement করা</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 06 ============ -->
+<section id="input-port" data-part="Part 1 · Network layer services" data-cap="Router-এর input port-এ datagram কীভাবে প্রসেস হয়।">
+  <div class="kicker">Class 18 · Input port functions</div>
+  <h2>Router-এর input port: match plus action</h2>
+  <div class="cols w">
+    <ul class="bul">
+      <li data-s="1" data-cap="Physical layer bit গ্রহণ করে, link layer (যেমন Ethernet) frame খোলে — এটা Chapter 6।"><b>Line termination</b> + link layer protocol</li>
+      <li data-s="2" data-cap="Lookup: header field দিয়ে input port-এর forwarding table-এ output port খোঁজা — 'match plus action'।"><b>Lookup:</b> table-এ match → action</li>
+      <li data-s="3" data-cap="Destination-based forwarding: শুধু destination IP address দেখে — প্রচলিত পদ্ধতি।"><b>Destination-based:</b> শুধু dest IP দিয়ে</li>
+      <li data-s="4" data-cap="Generalized forwarding: header-এর যেকোনো field-এর সমষ্টি দিয়ে — Class 21-এ আসবে।"><b>Generalized:</b> যেকোনো header field</li>
+    </ul>
+    <div class="dia">
+      <svg viewBox="0 0 640 300">
+        <g data-s="1">
+          <rect x="10" y="90" width="110" height="70" rx="8" class="o"/><text x="65" y="122" text-anchor="middle" class="b">line</text><text x="65" y="140" text-anchor="middle" class="b">termination</text>
+          <rect x="150" y="90" width="110" height="70" rx="8" class="o"/><text x="205" y="122" text-anchor="middle" class="b">link layer</text><text x="205" y="140" text-anchor="middle" class="m">e.g. Ethernet</text>
+          <path class="lB" d="M120,125 H148" marker-end="url(#ahB)"/>
+        </g>
+        <g data-s="2">
+          <rect x="290" y="90" width="150" height="70" rx="8" class="oR"/><text x="365" y="120" text-anchor="middle" class="b">lookup,</text><text x="365" y="138" text-anchor="middle" class="b">forwarding</text>
+          <path class="lB" d="M260,125 H288" marker-end="url(#ahB)"/>
+          <rect x="470" y="90" width="150" height="70" rx="8" class="dk"/><text x="545" y="130" text-anchor="middle" class="b w">switch fabric</text>
+          <path class="lB" d="M440,125 H468" marker-end="url(#ahB)"/>
+          <rect x="290" y="190" width="150" height="46" rx="8" class="oR"/><text x="365" y="212" text-anchor="middle" class="m b">forwarding table</text><text x="365" y="228" text-anchor="middle" class="m">header → output port</text>
+          <path class="lR" d="M365,190 V162" marker-end="url(#ahR)"/>
+        </g>
+        <g data-s="3"><rect x="10" y="20" width="300" height="44" rx="8" class="oB"/><text x="160" y="40" text-anchor="middle" class="b">destination-based</text><text x="160" y="56" text-anchor="middle" class="m">শুধু destination IP address</text></g>
+        <g data-s="4"><rect x="330" y="20" width="300" height="44" rx="8" class="oG"/><text x="480" y="40" text-anchor="middle" class="b">generalized forwarding</text><text x="480" y="56" text-anchor="middle" class="m">header field-এর যেকোনো set</text></g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 07 PART 2 ============ -->
+<section id="part-2" class="dark divider" data-background-color="#1a1a1a" data-part="Part 2 · Forwarding table" data-cap="Part 2: forwarding table আর longest prefix matching।">
+  <div class="kicker">Part 2</div>
+  <h1>Forwarding table &amp; longest prefix match</h1>
+  <div class="rule"></div>
+  <ol class="plist"></ol>
+</section>
+
+<!-- ============ 08 ============ -->
+<section id="lpm-table" data-part="Part 2 · Forwarding table" data-cap="Address range ঠিকঠাক ভাগ না হলে কী হবে — সমাধান longest prefix match।">
+  <div class="kicker">Class 18 · Destination-based forwarding</div>
+  <h2>Forwarding table ও longest prefix match</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="Table-এ destination address-এর range আর তার link interface থাকে।"><b>Table:</b> address range → link interface</li>
+      <li data-s="2" data-cap="Range গুলো সুন্দরভাবে আলাদা না-ও হতে পারে — একটা address একাধিক range-এ পড়তে পারে।"><b>সমস্যা:</b> range overlap করে</li>
+      <li data-s="3" data-cap="নিয়ম: যে prefix destination address-এর সাথে সবচেয়ে বেশি bit মেলে — সেটাই বেছে নাও।"><b>Longest prefix match:</b> সবচেয়ে লম্বা মিল</li>
+      <li data-s="4" data-cap="কোনো entry না মিললে 'otherwise' interface (default) ব্যবহার হয়।"><b>না মিললে:</b> otherwise → default</li>
+    </ul>
+    <div class="dia">
+      <table class="tb mono" style="font-size:13.5px">
+        <tr><th>destination address range</th><th>link interface</th></tr>
+        <tr data-s="1"><td>11001000 00010111 <b>00010</b>*** ********</td><td><b>0</b></td></tr>
+        <tr data-s="1"><td>11001000 00010111 <b>00011000</b> ********</td><td><b>1</b></td></tr>
+        <tr data-s="1"><td>11001000 00010111 <b>00011</b>*** ********</td><td><b>2</b></td></tr>
+        <tr data-s="4"><td>otherwise</td><td><b>3</b></td></tr>
+      </table>
+      <div class="obox red" style="margin-top:14px" data-s="2">00011000 prefix → 00011*** range-এরও ভেতরে পড়ে!</div>
+      <div class="obox green" style="margin-top:12px" data-s="3"><b>সবচেয়ে লম্বা prefix যেটা মেলে</b> তার interface-ই নাও</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 09 ============ -->
+<section id="lpm-examples" data-part="Part 2 · Forwarding table" data-cap="দুটো address নিয়ে longest prefix match করে দেখি।">
+  <div class="kicker">Class 18 · Worked example</div>
+  <h2>Longest prefix match: দুটো উদাহরণ</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="প্রথম address: 11001000 00010111 00010110 10100001।"><b>Address 1:</b> …00010110 10100001</li>
+      <li data-s="2" data-cap="শুধু প্রথম range (00010***) মেলে — তৃতীয় 00011*** মেলে না। তাই interface 0।"><b>মেলে:</b> শুধু 00010*** ⇒ interface 0</li>
+      <li data-s="3" data-cap="দ্বিতীয় address: 11001000 00010111 00011000 10101010।"><b>Address 2:</b> …00011000 10101010</li>
+      <li data-s="4" data-cap="00011000 (24 bit) ও 00011*** (21 bit) দুটোই মেলে — longest 24 bit, তাই interface 1।"><b>দুটো মেলে:</b> longest = 24 bit ⇒ interface 1</li>
+    </ul>
+    <div class="dia">
+      <div class="stack">
+        <div class="obox mono" data-s="1" style="font-size:15px">11001000 00010111 00010110 10100001</div>
+        <div class="obox green" data-s="2"><span class="mono">11001000 00010111 <b>00010</b>110 10100001</span><br>match: <b>00010***</b> (21 bit) ⇒ <b>interface 0</b></div>
+        <div class="obox mono" data-s="3" style="font-size:15px">11001000 00010111 00011000 10101010</div>
+        <div class="obox red" data-s="4"><span class="mono">…<b>00011000</b> 10101010</span> ⇒ match 24 bit (interface 1)<br><span class="mono">…<b>00011</b>000 10101010</span> ⇒ match 21 bit (interface 2)<br><b>সবচেয়ে লম্বা ⇒ interface 1</b></div>
+      </div>
+    </div>
+  </div>
+  <div class="note">উত্তর: আমার করা সমাধান (slide-এর table অনুযায়ী); workbook-এও এই দুটো address আছে।</div>
+</section>
+
+<!-- ============ 10 PART 3 ============ -->
+<section id="part-3" class="dark divider" data-background-color="#1a1a1a" data-part="Part 3 · IPv4 datagram" data-cap="Part 3: Internet-এর network layer — IP datagram আর fragmentation।">
+  <div class="kicker">Part 3</div>
+  <h1>IPv4 datagram &amp; fragmentation</h1>
+  <div class="rule"></div>
+  <ol class="plist"></ol>
+</section>
+
+<!-- ============ 11 ============ -->
+<section id="nl-internet" data-part="Part 3 · IPv4 datagram" data-cap="Internet-এর network layer-এর তিন অংশ: IP protocol, routing protocols, ICMP।">
+  <div class="kicker">Class 18 · Network layer: Internet</div>
+  <h2>Internet-এর network layer</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="IP protocol: addressing, datagram format, packet handling নিয়ম।"><b>IP protocol:</b> addressing, datagram format</li>
+      <li data-s="2" data-cap="Routing protocols (OSPF, BGP) path বের করে — SDN controller-ও এটা করতে পারে।"><b>Routing protocols:</b> OSPF, BGP → path</li>
+      <li data-s="3" data-cap="ICMP: error report আর router 'signaling'।"><b>ICMP:</b> error reporting</li>
+      <li data-s="4" data-cap="এই তিনটার ফলাফল router-এর forwarding table — নিচে transport layer, TCP আর UDP।"><b>ফল:</b> forwarding table</li>
+    </ul>
+    <div class="dia">
+      <svg viewBox="0 0 600 340">
+        <rect x="150" y="10" width="300" height="46" rx="8" class="og"/><text x="300" y="38" text-anchor="middle" class="m">transport layer: TCP, UDP</text>
+        <rect x="30" y="80" width="540" height="200" rx="10" class="o"/><text x="300" y="72" text-anchor="middle" class="mi b">network layer</text>
+        <g data-s="1"><rect x="50" y="100" width="150" height="70" rx="8" class="oB"/><text x="125" y="124" text-anchor="middle" class="b">IP protocol</text><text x="125" y="142" text-anchor="middle" class="m">addressing</text><text x="125" y="156" text-anchor="middle" class="m">datagram format</text></g>
+        <g data-s="2"><rect x="225" y="100" width="150" height="70" rx="8" class="oG"/><text x="300" y="124" text-anchor="middle" class="b">routing protocols</text><text x="300" y="142" text-anchor="middle" class="m">path selection</text><text x="300" y="156" text-anchor="middle" class="m">OSPF, BGP</text></g>
+        <g data-s="3"><rect x="400" y="100" width="150" height="70" rx="8" class="oR"/><text x="475" y="124" text-anchor="middle" class="b">ICMP</text><text x="475" y="142" text-anchor="middle" class="m">error reporting</text><text x="475" y="156" text-anchor="middle" class="m">router signaling</text></g>
+        <g data-s="4"><rect x="200" y="200" width="200" height="56" rx="8" class="dk"/><text x="300" y="224" text-anchor="middle" class="b w">forwarding table</text><text x="300" y="242" text-anchor="middle" class="mw">dest → output link</text>
+          <path class="ln" d="M300,172 V198" marker-end="url(#ah)"/></g>
+        <rect x="150" y="296" width="300" height="34" rx="8" class="og"/><text x="300" y="318" text-anchor="middle" class="m">link layer · physical layer</text>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 12 ============ -->
+<section id="ip-format" data-part="Part 3 · IPv4 datagram" data-cap="IPv4 datagram-এর header — প্রতি সারি 32 bit।">
+  <div class="kicker">Class 18 · IP datagram format</div>
+  <h2>IPv4 datagram format</h2>
+  <div class="cols w">
+    <ul class="bul">
+      <li data-s="1" data-cap="প্রথম সারি: version (IPv4), header length, type of service, আর পুরো datagram-এর total length (header + data, byte-এ)।"><b>Version · hlen · ToS · total length</b></li>
+      <li data-s="2" data-cap="দ্বিতীয় সারি: fragmentation/reassembly-র জন্য — 16-bit identifier, flags, fragment offset।"><b>identifier · flags · fragment offset</b></li>
+      <li data-s="3" data-cap="TTL প্রতি router-এ এক কমে (শূন্য হলে drop); upper-layer protocol বলে segment TCP না UDP; আর header checksum।"><b>TTL · upper layer · checksum</b></li>
+      <li data-s="4" data-cap="32-bit source ও destination IP address।"><b>Source ও destination IP</b></li>
+      <li data-s="5" data-cap="Options (থাকলে) — যেমন timestamp বা record route; তারপর data, সাধারণত একটা TCP বা UDP segment।"><b>Options · data</b></li>
+    </ul>
+    <div class="dia">
+      <svg viewBox="0 0 600 340">
+        <g class="m"><text x="40" y="14">0</text><text x="560" y="14" text-anchor="end">32 bits</text></g>
+        <g data-s="1">
+          <rect x="40" y="20" width="65" height="38" class="oB"/><text x="72" y="44" text-anchor="middle" class="m b">ver</text>
+          <rect x="105" y="20" width="65" height="38" class="oB"/><text x="137" y="44" text-anchor="middle" class="m b">hlen</text>
+          <rect x="170" y="20" width="130" height="38" class="oB"/><text x="235" y="44" text-anchor="middle" class="m b">type of service</text>
+          <rect x="300" y="20" width="260" height="38" class="oB"/><text x="430" y="44" text-anchor="middle" class="m b">total length (bytes)</text>
+        </g>
+        <g data-s="2">
+          <rect x="40" y="58" width="260" height="38" class="oR"/><text x="170" y="82" text-anchor="middle" class="m b">16-bit identifier</text>
+          <rect x="300" y="58" width="52" height="38" class="oR"/><text x="326" y="82" text-anchor="middle" class="m b">flgs</text>
+          <rect x="352" y="58" width="208" height="38" class="oR"/><text x="456" y="82" text-anchor="middle" class="m b">13-bit fragment offset</text>
+        </g>
+        <g data-s="3">
+          <rect x="40" y="96" width="130" height="38" class="oG"/><text x="105" y="120" text-anchor="middle" class="m b">TTL</text>
+          <rect x="170" y="96" width="130" height="38" class="oG"/><text x="235" y="120" text-anchor="middle" class="m b">upper layer</text>
+          <rect x="300" y="96" width="260" height="38" class="oG"/><text x="430" y="120" text-anchor="middle" class="m b">header checksum</text>
+        </g>
+        <g data-s="4">
+          <rect x="40" y="134" width="520" height="38" class="o"/><text x="300" y="158" text-anchor="middle" class="m b">32-bit source IP address</text>
+          <rect x="40" y="172" width="520" height="38" class="o"/><text x="300" y="196" text-anchor="middle" class="m b">32-bit destination IP address</text>
+        </g>
+        <g data-s="5">
+          <rect x="40" y="210" width="520" height="34" class="og"/><text x="300" y="232" text-anchor="middle" class="m">options (if any)</text>
+          <rect x="40" y="244" width="520" height="52" class="og"/><text x="300" y="266" text-anchor="middle" class="m b">data</text><text x="300" y="284" text-anchor="middle" class="m">(variable length, typically a TCP or UDP segment)</text>
+          <path class="lg" d="M30,20 V210" /><text x="22" y="120" text-anchor="end" class="m">20 bytes</text>
+        </g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 13 ============ -->
+<section id="overhead" data-part="Part 3 · IPv4 datagram" data-cap="Header-এর খরচ: প্রতিটা packet-এ extra byte।">
+  <div class="kicker">Class 18 · Overhead</div>
+  <h2>TCP + IP overhead = 40 byte</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="IP header (options ছাড়া) 20 byte।"><b>IP header:</b> 20 byte</li>
+      <li data-s="2" data-cap="TCP header-ও 20 byte (options ছাড়া)।"><b>TCP header:</b> 20 byte</li>
+      <li data-s="3" data-cap="দুটো মিলে প্রতিটা packet-এ ন্যূনতম 40 byte overhead, তার উপরে application layer-এর overhead।"><b>মোট:</b> 40 byte + app overhead</li>
+    </ul>
+    <div class="dia">
+      <svg viewBox="0 0 600 200">
+        <g data-s="1"><rect x="20" y="70" width="120" height="56" class="oR"/><text x="80" y="95" text-anchor="middle" class="b">IP header</text><text x="80" y="113" text-anchor="middle" class="m">20 bytes</text></g>
+        <g data-s="2"><rect x="140" y="70" width="120" height="56" class="oB"/><text x="200" y="95" text-anchor="middle" class="b">TCP header</text><text x="200" y="113" text-anchor="middle" class="m">20 bytes</text></g>
+        <rect x="260" y="70" width="320" height="56" class="og"/><text x="420" y="104" text-anchor="middle" class="m b">application data (payload)</text>
+        <g data-s="3"><path class="lR" d="M20,150 H260"/><path class="lR" d="M20,144 V156 M260,144 V156"/><text x="140" y="178" text-anchor="middle" class="mi b tR">40 bytes overhead</text></g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 14 ============ -->
+<section id="frag-concept" data-part="Part 3 · IPv4 datagram" data-cap="বড় datagram ছোট MTU-র link-এ পাঠাতে ভাঙতে হয় — একে fragmentation বলে।">
+  <div class="kicker">Class 18 · IP fragmentation / reassembly</div>
+  <h2>Fragmentation ও reassembly</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="প্রতিটা link-এর MTU (maximum transfer unit) আছে — একটা link-level frame-এ সবচেয়ে বেশি যত data যায়।"><b>MTU:</b> link-level frame-এর সর্বোচ্চ আকার</li>
+      <li data-s="2" data-cap="বিভিন্ন link-এ MTU আলাদা — তাই বড় datagram পথের মাঝে router-এ ভেঙে একাধিক ছোট datagram হয়।"><b>Fragmentation:</b> router-এ বড় → কয়েকটা ছোট</li>
+      <li data-s="3" data-cap="Reassembly হয় শুধু destination-এ, মাঝের router জোড়া লাগায় না।"><b>Reassembly:</b> শুধু destination-এ</li>
+      <li data-s="4" data-cap="IP header-এর identifier, flags ও offset দিয়ে fragment চেনা যায় ও ক্রমে বসানো যায়।"><b>চেনার উপায়:</b> ID · flags · offset</li>
+    </ul>
+    <div class="dia">
+      <svg viewBox="0 0 600 300">
+        <rect x="10" y="110" width="70" height="60" rx="8" class="o"/><text x="45" y="145" text-anchor="middle" class="b">sender</text>
+        <rect x="260" y="110" width="80" height="60" rx="8" class="dk"/><text x="300" y="145" text-anchor="middle" class="b w">router</text>
+        <rect x="520" y="110" width="70" height="60" rx="8" class="o"/><text x="555" y="138" text-anchor="middle" class="b">dest</text><text x="555" y="156" text-anchor="middle" class="m">reassemble</text>
+        <g data-s="1"><path class="lB" d="M80,140 H258" marker-end="url(#ahB)"/><rect x="110" y="122" width="100" height="36" rx="4" class="cS"/><text x="160" y="145" text-anchor="middle" class="mi b">1 big datagram</text><text x="170" y="100" text-anchor="middle" class="m">MTU বড়</text></g>
+        <g data-s="2"><path class="lB" d="M340,140 H518" marker-end="url(#ahB)"/>
+          <rect x="360" y="108" width="50" height="22" rx="3" class="cR"/><rect x="360" y="134" width="50" height="22" rx="3" class="cR"/><rect x="360" y="160" width="50" height="22" rx="3" class="cR"/>
+          <text x="470" y="100" text-anchor="middle" class="m">MTU ছোট</text></g>
+        <g data-s="3"><rect x="496" y="96" width="98" height="90" rx="10" class="red-o"/></g>
+        <g data-s="4"><rect x="40" y="220" width="520" height="52" rx="8" class="oG"/><text x="300" y="244" text-anchor="middle" class="mi b">length · ID · fragflag · offset</text><text x="300" y="262" text-anchor="middle" class="m">একই ID = একই original datagram-এর fragment</text></g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 15 ============ -->
+<section id="frag-example" data-part="Part 3 · IPv4 datagram" data-cap="Worked example: 4000 byte datagram, MTU = 1500 byte।">
+  <div class="kicker">Class 18 · Fragmentation example</div>
+  <h2>4000 byte datagram, MTU = 1500</h2>
+  <div class="cols w">
+    <ul class="bul">
+      <li data-s="1" data-cap="মূল datagram: length = 4000 (20 byte header + 3980 byte data), ID = x, fragflag = 0, offset = 0।"><b>মূল:</b> 4000 = 20 + 3980 data</li>
+      <li data-s="2" data-cap="MTU 1500 হলে প্রতি fragment-এ 20 byte header, তাই data সর্বোচ্চ 1480 byte।"><b>প্রতি fragment:</b> 1480 data + 20 header</li>
+      <li data-s="3" data-cap="Offset 8 byte এককে গোনা হয়: 1480 ÷ 8 = 185। তাই দ্বিতীয় fragment-এর offset 185, তৃতীয়টার 370।"><b>Offset:</b> 1480 / 8 = 185 (8-byte unit)</li>
+      <li data-s="4" data-cap="শেষ fragment-এ বাকি 3980 − 2960 = 1020 byte data; length = 1040, আর fragflag = 0 (আর fragment নেই)।"><b>শেষ fragment:</b> 1020 data, flag = 0</li>
+    </ul>
+    <div class="dia">
+      <table class="tb mono" style="font-size:14px">
+        <tr><th>datagram</th><th>length</th><th>ID</th><th>fragflag</th><th>offset</th></tr>
+        <tr data-s="1"><td>original</td><td>4000</td><td>x</td><td>0</td><td>0</td></tr>
+        <tr data-s="2"><td>fragment 1 <span class="tip">(1480 data)</span></td><td>1500</td><td>x</td><td><b>1</b></td><td>0</td></tr>
+        <tr data-s="3"><td>fragment 2 <span class="tip">(1480 data)</span></td><td>1500</td><td>x</td><td><b>1</b></td><td><b>185</b></td></tr>
+        <tr data-s="4"><td>fragment 3 <span class="tip">(1020 data)</span></td><td>1040</td><td>x</td><td><b>0</b></td><td><b>370</b></td></tr>
+      </table>
+      <svg viewBox="0 0 640 70" style="margin-top:16px" data-s="2">
+        <rect x="10" y="18" width="262" height="34" class="oB"/><text x="141" y="40" text-anchor="middle" class="m b">data 0–1479</text>
+        <rect x="272" y="18" width="262" height="34" class="oR"/><text x="403" y="40" text-anchor="middle" class="m b">1480–2959</text>
+        <rect x="534" y="18" width="96" height="34" class="oG"/><text x="582" y="40" text-anchor="middle" class="m b">2960–3979</text>
+        <text x="141" y="12" text-anchor="middle" class="m">offset 0</text><text x="403" y="12" text-anchor="middle" class="m">offset 185</text><text x="582" y="12" text-anchor="middle" class="m">offset 370</text>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 16 PART 4 ============ -->
+<section id="part-4" class="dark divider" data-background-color="#1a1a1a" data-part="Part 4 · Practice" data-cap="Part 4: Study guide-এর fragmentation exercise ও প্রশ্ন।">
+  <div class="kicker">Part 4</div>
+  <h1>Practice: fragmentation</h1>
+  <div class="rule"></div>
+  <ol class="plist"></ol>
+</section>
+
+<!-- ============ 17 ============ -->
+<section id="ex3" data-part="Part 4 · Practice" data-cap="Exercise 3: MTU 1500 (network A) ও 532 (network B), 2000 byte TCP segment।">
+  <div class="kicker">Study guide · Exercise 3</div>
+  <h2>Exercise 3: দুই network-এ fragmentation</h2>
+  <div class="cols w">
+    <ul class="bul">
+      <li data-s="1" data-cap="Packet P = 20 byte IP header + 2000 byte TCP segment (header + data সহ) = 2020 byte।"><b>P:</b> 20 + 2000 = 2020 byte</li>
+      <li data-s="2" data-cap="Network A, MTU 1500: প্রতি fragment-এ data সর্বোচ্চ 1480 ⇒ দুটো fragment: 1480 ও 520।"><b>Network A:</b> 1480 + 520 data</li>
+      <li data-s="3" data-cap="Network B, MTU 532: data সর্বোচ্চ 512 (8-এর গুণিতক)। 1480 ⇒ 512+512+456; 520 ⇒ 512+8।"><b>Network B:</b> 5টা fragment</li>
+      <li data-s="4" data-cap="লক্ষ্য করো: মাঝের fragment ভাঙলেও আগের fragment-এর M bit 1 থাকলে শেষ ছোট fragment-এও M = 1 থাকে।"><b>খেয়াল:</b> M bit শুধু আসল শেষ fragment-এ 0</li>
+    </ul>
+    <div class="dia">
+      <table class="tb mono" style="font-size:13px">
+        <tr><th>link</th><th>data</th><th>M</th><th>offset</th></tr>
+        <tr data-s="2"><td>A · frag 1</td><td>1480</td><td>1</td><td>0</td></tr>
+        <tr data-s="2"><td>A · frag 2</td><td>520</td><td>0</td><td>185</td></tr>
+        <tr data-s="3"><td>B · frag 1a</td><td>512</td><td>1</td><td>0</td></tr>
+        <tr data-s="3"><td>B · frag 1b</td><td>512</td><td>1</td><td>64</td></tr>
+        <tr data-s="3"><td>B · frag 1c</td><td>456</td><td>1</td><td>128</td></tr>
+        <tr data-s="3"><td>B · frag 2a</td><td>512</td><td>1</td><td>185</td></tr>
+        <tr data-s="4"><td>B · frag 2b</td><td>8</td><td><b>0</b></td><td>249</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="note">আমার করা সমাধান — workbook-এর figure না দেখে ধরেছি R1 network A-তে আর R2 network B-তে পাঠায়; উত্তর verify করে নিও।</div>
+</section>
+
+<!-- ============ 18 ============ -->
+<section id="practice" data-part="Part 4 · Practice" data-cap="Study guide · Knowledge Test #2 — আগে নিজে ভাবো, তারপর Show answer।">
+  <div class="kicker">Study guide · Knowledge Test #2 &amp; #1</div>
+  <h2>Practice questions</h2>
+  <div class="qa">
+    <div class="q" data-s="1" data-cap="KT#1 Q2 ও Q6: network layer-এর কাজ আর forwarding table।">
+      <div class="qn">KT#1 · Q2, Q6</div>
+      <div class="qt">Network layer-এর দুটো মূল কাজ কী? Forwarding table কী, আর longest prefix match কেন লাগে?</div>
+      <button>Show answer</button>
+      <div class="ans"><div><ul>
+        <li><b>Forwarding:</b> router-এর input link থেকে সঠিক output link-এ packet সরানো। <b>Routing:</b> source → destination পথ ঠিক করা।</li>
+        <li><b>Forwarding table:</b> destination address (range/prefix) → output interface।</li>
+        <li>Address range overlap করলে একাধিক entry মেলে, তাই <b>সবচেয়ে লম্বা prefix</b> বেছে নেওয়া হয়।</li>
+      </ul></div></div>
+    </div>
+    <div class="q" data-s="2" data-cap="KT#2 Q1: IP header fields-এর উদ্দেশ্য।">
+      <div class="qn">KT#2 · Q1</div>
+      <div class="qt">Source ও destination IP, ID, flags, fragmentation offset, TTL ও checksum কেন লাগে?</div>
+      <button>Show answer</button>
+      <div class="ans"><div><ul>
+        <li><b>Source/Destination IP:</b> কোথা থেকে কোথায় যাবে।</li>
+        <li><b>ID, flags, offset:</b> fragment চেনা ও ক্রমে জোড়া লাগানো।</li>
+        <li><b>TTL:</b> প্রতি router-এ −1; 0 হলে drop — packet যেন অনন্তকাল ঘুরে না।</li>
+        <li><b>Header checksum:</b> header-এ bit error ধরা (প্রতি router-এ আবার হিসাব হয়)।</li>
+      </ul></div></div>
+    </div>
+    <div class="q" data-s="3" data-cap="KT#2 Q2: কেন fragment, কীভাবে reassemble।">
+      <div class="qn">KT#2 · Q2</div>
+      <div class="qt">IP datagram কেন fragment করতে হয়? Fragment থেকে মূল datagram কীভাবে ফেরে?</div>
+      <button>Show answer</button>
+      <div class="ans"><div><ul>
+        <li>পথের কোনো link-এর <b>MTU</b> datagram-এর চেয়ে ছোট হলে ভাঙতে হয়।</li>
+        <li>Destination একই <b>ID</b>-র fragment জড়ো করে, <b>offset</b> অনুযায়ী সাজায়, আর <b>flag = 0</b> দেখে শেষ fragment চেনে।</li>
+      </ul></div></div>
+    </div>
+    <div class="q" data-s="4" data-cap="KT#2 Q3: 5000 byte datagram, MTU 1500।">
+      <div class="qn">KT#2 · Q3</div>
+      <div class="qt">5000 byte datagram, MTU = 1500, header = 20 byte। Fragment-এর ID, fragflag, offset দেখাও।</div>
+      <button>Show answer</button>
+      <div class="ans"><div><ul>
+        <li>Data = 5000 − 20 = <b>4980</b>। প্রতি fragment-এ 1480 data।</li>
+        <li>F1: len 1500, flag 1, offset <b>0</b> · F2: len 1500, flag 1, offset <b>185</b></li>
+        <li>F3: len 1500, flag 1, offset <b>370</b> · F4: data 540, len <b>560</b>, flag <b>0</b>, offset <b>555</b></li>
+        <li>সব fragment-এ ID একই। <i>(আমার করা সমাধান)</i></li>
+      </ul></div></div>
+    </div>
+    <div class="q" data-s="5" data-cap="KT#2 Q4: 1000 byte TCP data, সর্বোচ্চ 500 byte data portion।">
+      <div class="qn">KT#2 · Q4</div>
+      <div class="qt">IP packet-এর data portion সর্বোচ্চ 500 byte। TCP segment-এ data 1000 byte। কয়টা IP packet, কত আকারের?</div>
+      <button>Show answer</button>
+      <div class="ans"><div><ul>
+        <li>TCP segment = 20 header + 1000 = <b>1020</b> byte, তাই IP payload 1020।</li>
+        <li>সরল উত্তর: 500 + 500 + 20 ⇒ <b>3 packet</b>, আকার 520, 520, 40 (20 byte IP header সহ)।</li>
+        <li>কঠোরভাবে offset 8-এর গুণিতক হতে হয় ⇒ 496 + 496 + 28 ⇒ 516, 516, 48। <i>(আমার করা সমাধান; দুটোই 3 packet)</i></li>
+      </ul></div></div>
+    </div>
+  </div>
+</section>
+
+</div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+<script src="../../shared/course.js"></script>
+<script src="../../shared/diagrams.js"></script>
+<script src="../../shared/deck.js"></script>
+<script>Deck.start({ cls: 18 });</script>
+</body>
+</html>

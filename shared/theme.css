@@ -244,3 +244,8 @@ table.tb{border-collapse:separate;border-spacing:0;width:100%;font-size:15px;lin
 .gr.red>div:first-child{background:var(--pR)} .gr.grn>div:first-child{background:var(--pG)}
 .tip{font-family:var(--mono);font-size:12px;color:var(--grey)}
 .fb{fill:#fff;stroke:#141414;stroke-width:1.5}
+
+/* ---------- source markers: content that is NOT in the files the user gave ---------- */
+.nosrc{position:absolute;top:50px;right:64px;font-family:var(--mono);font-size:11px;letter-spacing:.06em;color:var(--red);
+  border:1.5px solid var(--red);background:var(--pR);border-radius:99px;padding:3px 12px;z-index:5}
+.nosrc.part{background:#fff}

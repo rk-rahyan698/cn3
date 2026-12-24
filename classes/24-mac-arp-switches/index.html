@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Class 24 — MAC, ARP, switches & a day in the life of a web request</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css">
+<link rel="stylesheet" href="../../shared/theme.css">
+</head>
+<body>
+<div class="reveal"><div class="slides">
+
+<!-- ============ 01 TITLE ============ -->
+<section id="title" class="dark" data-background-color="#1a1a1a" data-cap="Class 24 শুরু — → বা Space চাপো পরের ধাপের জন্য।">
+  <div class="tgrid">
+    <div>
+      <div class="kicker">CSE 323 · Chapter 6 · Class 24</div>
+      <h1>MAC, ARP,<br>switches &amp;<br>a web request</h1>
+      <div class="rule"></div>
+      <div class="sub">link-layer addressing · ARP · Ethernet · switch learning · retrospective</div>
+      <div class="learn"><span class="lk">আজ শিখবো</span>
+        MAC address ও ARP — IP থেকে MAC খোঁজা<br>
+        Ethernet frame আর switch-এর self-learning<br>
+        একটা web page request-এ সব layer একসাথে — final review
+      </div>
+      <div class="course">Study guide Ch. 6 (6.4, 6.7) + বইয়ের Ch. 6.4, 6.7 — ⚠ লেকচার স্লাইড ফাইলে নেই; যেসব অংশ বই থেকে, সেখানে চিহ্ন আছে<br>→ / Space: পরের ধাপ · ←: আগের ধাপ · M: সব slide · R: আবার দেখাও</div>
+    </div>
+    <div class="tl" data-fill></div>
+  </div>
+</section>
+
+<!-- ============ 02 PART 1 ============ -->
+<section id="part-1" class="dark divider" data-background-color="#1a1a1a" data-part="Part 1 · MAC & ARP" data-cap="Part 1: link-layer addressing ও ARP।">
+  <div class="kicker">Part 1</div>
+  <h1>Link-layer addressing &amp; ARP</h1>
+  <div class="rule"></div>
+  <ol class="plist"></ol>
+</section>
+
+<!-- ============ 03 ============ -->
+<section id="mac-addr" data-part="Part 1 · MAC & ARP" data-cap="MAC address: প্রতিটা adapter-এর 48-bit hardware address।">
+  <div class="nosrc part">আংশিক ফাইলে · বাকিটা বই থেকে</div>
+  <div class="kicker">Study guide · Knowledge Test #1 Q3</div>
+  <h2>MAC address</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="MAC (LAN/physical/Ethernet) address 48 bit — hexadecimal-এ, প্রতি byte-এর মাঝে '-' বা ':'। যেমন 1A-2F-BB-76-09-AD।"><b>48 bit,</b> hex: 1A-2F-BB-76-09-AD</li>
+      <li data-s="2" data-cap="প্রতিটা adapter (NIC)-এর একটা — hardware-এ লেখা (burned-in)। কারণ: link-layer-এ frame কার জন্য তা চেনার জন্য hardware-ই যথেষ্ট, আর address ঘোরাফেরায় বদলায় না।"><b>NIC-এ burned-in</b> — সারা জীবন একই</li>
+      <li data-s="3" data-cap="IEEE address space বণ্টন করে; প্রস্তুতকারক prefix কিনে নেয়। তাই globally unique।"><b>Unique:</b> IEEE বণ্টন, manufacturer prefix</li>
+      <li data-s="4" data-cap="Flat structure: portable — LAN বদলালে MAC একই। IP hierarchical, location-নির্ভর। Broadcast MAC = FF-FF-FF-FF-FF-FF।"><b>Flat</b> · broadcast = FF-FF-FF-FF-FF-FF</li>
+    </ul>
+    <div class="dia">
+      <svg viewBox="0 0 600 320">
+        <g data-s="1"><rect x="20" y="30" width="560" height="56" rx="8" class="o"/>
+          <g class="mi b big"><text x="70" y="66" text-anchor="middle">1A</text><text x="140" y="66" text-anchor="middle">2F</text><text x="210" y="66" text-anchor="middle">BB</text><text x="280" y="66" text-anchor="middle">76</text><text x="350" y="66" text-anchor="middle">09</text><text x="420" y="66" text-anchor="middle">AD</text></g>
+          <text x="500" y="66" text-anchor="middle" class="m">48 bit</text></g>
+        <g data-s="2"><rect x="20" y="120" width="260" height="60" rx="8" class="oB"/><text x="150" y="147" text-anchor="middle" class="b">NIC (adapter)</text><text x="150" y="167" text-anchor="middle" class="m">MAC burned-in</text></g>
+        <g data-s="3"><rect x="320" y="120" width="260" height="60" rx="8" class="oG"/><text x="450" y="147" text-anchor="middle" class="b">IEEE</text><text x="450" y="167" text-anchor="middle" class="m">prefix → manufacturer</text></g>
+        <g data-s="4"><rect x="20" y="214" width="260" height="70" rx="8" class="oR"/><text x="150" y="240" text-anchor="middle" class="b">MAC: flat · portable</text><text x="150" y="262" text-anchor="middle" class="m">analogy: জাতীয় ID নম্বর</text>
+          <rect x="320" y="214" width="260" height="70" rx="8" class="og"/><text x="450" y="240" text-anchor="middle" class="b">IP: hierarchical</text><text x="450" y="262" text-anchor="middle" class="m">analogy: ডাকঠিকানা</text></g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 04 ============ -->
+<section id="arp-why" data-part="Part 1 · MAC & ARP" data-cap="ARP: IP address জানা আছে, MAC address জানা নেই — তখন।">
+  <div class="nosrc part">আংশিক ফাইলে · বাকিটা বই থেকে</div>
+  <div class="kicker">Study guide · Knowledge Test #1 Q4</div>
+  <h2>ARP: IP → MAC</h2>
+  <div class="cols w">
+    <ul class="bul">
+      <li data-s="1" data-cap="সমস্যা: A শুধু B-র IP জানে, কিন্তু frame পাঠাতে চাই B-র MAC।"><b>সমস্যা:</b> IP জানি, MAC জানি না</li>
+      <li data-s="2" data-cap="ARP (Address Resolution Protocol) এই অনুবাদ করে — শুধু একই subnet-এর মধ্যে।"><b>ARP:</b> একই LAN-এর IP → MAC</li>
+      <li data-s="3" data-cap="প্রতিটা node-এ ARP table: IP, MAC, TTL (সাধারণত 20 মিনিট)। আগে থেকে থাকলে সরাসরি ব্যবহার।"><b>ARP table:</b> ⟨IP, MAC, TTL⟩</li>
+      <li data-s="4" data-cap="না থাকলে A broadcast করে ARP query (dest MAC = FF-FF-FF-FF-FF-FF); যার IP মেলে সে unicast reply দেয়।"><b>Query:</b> broadcast · <b>reply:</b> unicast</li>
+      <li data-s="5" data-cap="B-র reply পেয়ে A তার ARP table-এ লিখে রাখে, তারপর frame পাঠায়। ARP plug-and-play — admin লাগে না।"><b>A table-এ লিখে</b> তারপর frame পাঠায়</li>
+    </ul>
+    <div class="dia">
+      <seq hosts="A|B|C" w="640" ml="110" mr="110" rowh="46">
+        <note h="0" y="0" l="A: B-র IP জানি,|MAC নেই" side="l" c="b" s="1"/>
+        <msg f="0" t="1" y="0.8" dy="0.9" l="ARP query: “B-র MAC কত?”" lp="0.3" s="4"/>
+        <msg f="0" t="2" y="1.0" dy="1.1" l="" s="4"/>
+        <note h="2" y="1.5" l="IP মেলে না|⇒ উপেক্ষা" side="r" c="m" s="4"/>
+        <msg f="1" t="0" y="2.6" dy="0.9" l="ARP reply: B-র MAC (unicast)" lp="0.4" k="a" s="4"/>
+        <note h="0" y="3.7" l="ARP table-এ লেখে" side="l" c="g" s="5"/>
+        <msg f="0" t="1" y="4.4" dy="0.9" l="data frame → B-র MAC" lp="0.3" s="5"/>
+      </seq>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 05 ============ -->
+<section id="arp-routing" data-part="Part 1 · MAC & ARP" data-cap="অন্য subnet-এ গেলে প্রতিটা hop-এ MAC বদলায়, IP একই থাকে।">
+  <div class="nosrc">ফাইলে নেই · বই থেকে</div>
+  <div class="kicker">Class 24 · Addressing: routing to another subnet</div>
+  <h2>Router পার হলে frame-এর address</h2>
+  <div class="cols w">
+    <ul class="bul">
+      <li data-s="1" data-cap="A (111.111.111.111) চায় B (222.222.222.222)-কে datagram পাঠাতে — B অন্য subnet-এ, মাঝে router R।"><b>A → B:</b> অন্য subnet, মাঝে router R</li>
+      <li data-s="2" data-cap="A-র frame: IP src A, dest B — কিন্তু MAC dest হলো R-এর ঐ interface-এর (A-র নিজের subnet-এ)।"><b>A → R:</b> IP: A→B · MAC: A→R</li>
+      <li data-s="3" data-cap="R frame খুলে datagram forwarding table দেখে, নতুন frame বানায়: IP একই, MAC এখন R→B।"><b>R → B:</b> IP: A→B · MAC: R→B</li>
+      <li data-s="4" data-cap="নিয়ম: IP address end-to-end একই থাকে; MAC address প্রতিটা link-এ বদলায় — hop-by-hop।"><b>নিয়ম:</b> IP end-to-end · MAC hop-by-hop</li>
+    </ul>
+    <div class="dia">
+      <svg viewBox="0 0 640 330">
+        <rect x="10" y="60" width="150" height="62" rx="8" class="oB"/><text x="85" y="84" text-anchor="middle" class="b">A</text><text x="85" y="102" text-anchor="middle" class="m">111.111.111.111</text><text x="85" y="116" text-anchor="middle" class="m">74-29-9C-E8-FF-55</text>
+        <rect x="245" y="40" width="150" height="102" rx="8" class="dk"/><text x="320" y="62" text-anchor="middle" class="b w">router R</text>
+        <text x="320" y="82" text-anchor="middle" class="mw">111.111.111.110</text><text x="320" y="95" text-anchor="middle" class="mw">E6-E9-00-17-BB-4B</text>
+        <text x="320" y="113" text-anchor="middle" class="mw">222.222.222.220</text><text x="320" y="126" text-anchor="middle" class="mw">1A-23-F9-CD-06-9B</text>
+        <rect x="480" y="60" width="150" height="62" rx="8" class="oG"/><text x="555" y="84" text-anchor="middle" class="b">B</text><text x="555" y="102" text-anchor="middle" class="m">222.222.222.222</text><text x="555" y="116" text-anchor="middle" class="m">49-BD-D2-C7-56-2A</text>
+        <path class="ln" d="M160,91 H245 M395,91 H480"/>
+        <g data-s="2"><rect x="10" y="170" width="290" height="100" rx="6" class="oB"/><text x="155" y="190" text-anchor="middle" class="m b">frame on link 1 (A → R)</text>
+          <text x="20" y="212" class="m">MAC src: 74-29-9C-E8-FF-55</text><text x="20" y="228" class="m tR">MAC dst: E6-E9-00-17-BB-4B (R)</text><text x="20" y="248" class="m">IP src: 111.111.111.111</text><text x="20" y="262" class="m">IP dst: 222.222.222.222</text></g>
+        <g data-s="3"><rect x="340" y="170" width="290" height="100" rx="6" class="oG"/><text x="485" y="190" text-anchor="middle" class="m b">frame on link 2 (R → B)</text>
+          <text x="350" y="212" class="m">MAC src: 1A-23-F9-CD-06-9B (R)</text><text x="350" y="228" class="m tR">MAC dst: 49-BD-D2-C7-56-2A (B)</text><text x="350" y="248" class="m">IP src: 111.111.111.111</text><text x="350" y="262" class="m">IP dst: 222.222.222.222</text></g>
+        <g data-s="4"><rect x="150" y="292" width="340" height="30" rx="8" class="dk"/><text x="320" y="312" text-anchor="middle" class="mi b w">IP একই ✓ &nbsp; MAC বদলায় ✓</text></g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 06 ============ -->
+<section id="ethernet" data-part="Part 1 · MAC & ARP" data-cap="Ethernet — সবচেয়ে প্রচলিত wired LAN technology।">
+  <div class="nosrc part">আংশিক ফাইলে · বাকিটা বই থেকে</div>
+  <div class="kicker">Study guide · Knowledge Test #1 Q5</div>
+  <h2>Ethernet ও তার frame</h2>
+  <div class="cols w">
+    <ul class="bul">
+      <li data-s="1" data-cap="Ethernet: প্রভাবশালী wired LAN technology — সস্তা, সরল, speed বাড়ছে (10 Mbps থেকে 100 Gbps)।"><b>Ethernet:</b> dominant wired LAN</li>
+      <li data-s="2" data-cap="Frame-এ preamble (8 byte, clock sync), destination MAC, source MAC (প্রতিটা 6 byte), type (2 byte)।"><b>Preamble · dest · src · type</b></li>
+      <li data-s="3" data-cap="Data (payload): 46 থেকে 1500 byte — এটাই MTU। তারপর CRC (4 byte) — error detection।"><b>Data</b> 46–1500 B · <b>CRC</b> 4 B</li>
+      <li data-s="4" data-cap="Ethernet unreliable ও connectionless — CRC ভুল হলে frame ফেলে দেয়, ack পাঠায় না। আর মূল MAC protocol CSMA/CD।"><b>Unreliable, connectionless</b> · CSMA/CD</li>
+    </ul>
+    <div class="dia">
+      <svg viewBox="0 0 640 240">
+        <g data-s="2">
+          <rect x="10" y="60" width="80" height="60" class="og"/><text x="50" y="86" text-anchor="middle" class="m b">preamble</text><text x="50" y="104" text-anchor="middle" class="m">8 B</text>
+          <rect x="90" y="60" width="90" height="60" class="oB"/><text x="135" y="86" text-anchor="middle" class="m b">dest addr</text><text x="135" y="104" text-anchor="middle" class="m">6 B</text>
+          <rect x="180" y="60" width="90" height="60" class="oB"/><text x="225" y="86" text-anchor="middle" class="m b">src addr</text><text x="225" y="104" text-anchor="middle" class="m">6 B</text>
+          <rect x="270" y="60" width="60" height="60" class="oG"/><text x="300" y="86" text-anchor="middle" class="m b">type</text><text x="300" y="104" text-anchor="middle" class="m">2 B</text>
+        </g>
+        <g data-s="3">
+          <rect x="330" y="60" width="230" height="60" class="o"/><text x="445" y="86" text-anchor="middle" class="m b">data (payload)</text><text x="445" y="104" text-anchor="middle" class="m">46 – 1500 B</text>
+          <rect x="560" y="60" width="70" height="60" class="oR"/><text x="595" y="86" text-anchor="middle" class="m b">CRC</text><text x="595" y="104" text-anchor="middle" class="m">4 B</text>
+        </g>
+        <g data-s="4"><rect x="130" y="160" width="380" height="50" rx="8" class="oR"/><text x="320" y="182" text-anchor="middle" class="b">CRC ভুল ⇒ frame drop, কোনো ack নেই</text><text x="320" y="200" text-anchor="middle" class="m">ওপরের layer (TCP) দরকার হলে ঠিক করে</text></g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 07 PART 2 ============ -->
+<section id="part-2" class="dark divider" data-background-color="#1a1a1a" data-part="Part 2 · Link-layer switches" data-cap="Part 2: link-layer switch।">
+  <div class="kicker">Part 2</div>
+  <h1>Link-layer switches</h1>
+  <div class="rule"></div>
+  <ol class="plist"></ol>
+</section>
+
+<!-- ============ 08 ============ -->
+<section id="switch-learn" data-part="Part 2 · Link-layer switches" data-cap="Switch নিজে নিজে শেখে কোন host কোন port-এ।">
+  <div class="nosrc part">আংশিক ফাইলে (switch table) · বাকিটা বই থেকে</div>
+  <div class="kicker">Class 24 · Switch: self-learning &amp; forwarding</div>
+  <h2>Switch table ও self-learning</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="Switch link-layer device: Ethernet frame store-and-forward করে, destination MAC দেখে selectively পাঠায়। Host জানেই না switch আছে — transparent।"><b>Switch:</b> frame-এর MAC দেখে selective forward</li>
+      <li data-s="2" data-cap="Switch table: ⟨MAC address, interface, TTL⟩। শুরুতে খালি; plug-and-play, কোনো configuration নেই।"><b>Switch table:</b> ⟨MAC, interface, TTL⟩</li>
+      <li data-s="3" data-cap="Learn: frame যে interface দিয়ে ঢুকলো — তার source MAC ওই interface-এ আছে, table-এ লেখো।"><b>Learn:</b> src MAC → ingress interface</li>
+      <li data-s="4" data-cap="Destination table-এ আছে: ওই interface-এ forward (বা একই interface হলে drop/filter)। নেই: flood — আসা interface ছাড়া সবখানে।"><b>Forward / filter / flood</b></li>
+    </ul>
+    <div class="dia">
+      <svg viewBox="0 0 600 330">
+        <rect x="200" y="110" width="200" height="90" rx="10" class="dk"/><text x="300" y="150" text-anchor="middle" class="b w big">switch</text><text x="300" y="176" text-anchor="middle" class="mw">table: MAC → port</text>
+        <g data-s="1">
+          <rect x="20" y="20" width="80" height="40" rx="6" class="o"/><text x="60" y="45" text-anchor="middle" class="m b">A</text><path class="ln" d="M100,40 L200,120"/><text x="170" y="95" class="m">1</text>
+          <rect x="20" y="250" width="80" height="40" rx="6" class="o"/><text x="60" y="275" text-anchor="middle" class="m b">B</text><path class="ln" d="M100,270 L200,190"/><text x="165" y="238" class="m">2</text>
+          <rect x="500" y="20" width="80" height="40" rx="6" class="o"/><text x="540" y="45" text-anchor="middle" class="m b">C</text><path class="ln" d="M500,40 L400,120"/><text x="420" y="95" class="m">3</text>
+          <rect x="500" y="250" width="80" height="40" rx="6" class="o"/><text x="540" y="275" text-anchor="middle" class="m b">D</text><path class="ln" d="M500,270 L400,190"/><text x="425" y="238" class="m">4</text>
+        </g>
+        <g data-s="2"><rect x="215" y="30" width="170" height="60" rx="6" class="og"/><text x="300" y="56" text-anchor="middle" class="m b">switch table</text><text x="300" y="74" text-anchor="middle" class="m">(শুরুতে খালি)</text></g>
+        <g data-s="3"><path class="lR" d="M100,40 L198,118" marker-end="url(#ahR)"/><text x="300" y="290" text-anchor="middle" class="mi tR">A → … : table-এ A ⇒ port 1</text></g>
+        <g data-s="4"><path class="lB dash" d="M400,150 L498,262" marker-end="url(#ahB)"/><path class="lB dash" d="M400,125 L498,52" marker-end="url(#ahB)"/><path class="lB dash" d="M200,185 L102,262" marker-end="url(#ahB)"/><text x="300" y="312" text-anchor="middle" class="mi tB">অজানা dest ⇒ flood (port 1 ছাড়া)</text></g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 09 ============ -->
+<section id="switch-example" data-part="Part 2 · Link-layer switches" data-cap="Knowledge Test Q10-এর ধরনে: switch table ধাপে ধাপে।">
+  <div class="kicker">Study guide · Knowledge Test #1 Q10 (style)</div>
+  <h2>Switch table-এর ধাপে ধাপে</h2>
+  <div class="cols full">
+    <div class="dia">
+      <table class="tb" style="font-size:14px">
+        <tr><th>action</th><th>switch table (পরে)</th><th>forwarded to</th><th>ব্যাখ্যা</th></tr>
+        <tr data-s="1"><td>A → D</td><td class="mono">A:1</td><td>2, 3, 4 (flood)</td><td>D অজানা; A শিখলো</td></tr>
+        <tr data-s="2"><td>D → A</td><td class="mono">A:1, D:4</td><td>1 শুধু</td><td>A জানা ⇒ selective; D শিখলো</td></tr>
+        <tr data-s="3"><td>C → D</td><td class="mono">A:1, D:4, C:3</td><td>4 শুধু</td><td>D জানা; C শিখলো</td></tr>
+        <tr data-s="4"><td>D → C</td><td class="mono">A:1, D:4, C:3</td><td>3 শুধু</td><td>সবাই জানা, নতুন কিছু নেই</td></tr>
+        <tr data-s="5"><td>B → A (A, B একই port হলে)</td><td class="mono">—</td><td>filter: forward না</td><td>dest একই interface-এ ⇒ drop</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="note">figure না থাকায় আমার বানানো topology (A:1, B:2, C:3, D:4, একটা switch) — আমার করা সমাধান। workbook-এর উত্তর ভিন্ন figure-এ হবে, পদ্ধতি একই।</div>
+</section>
+
+<!-- ============ 10 ============ -->
+<section id="switch-router" data-part="Part 2 · Link-layer switches" data-cap="Switch বনাম router।">
+  <div class="nosrc">ফাইলে নেই · বই থেকে</div>
+  <div class="kicker">Class 24 · Switches vs routers</div>
+  <h2>Switch বনাম router</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="দুটোই store-and-forward, কিন্তু layer আলাদা: switch layer-2, router layer-3।"><b>Layer:</b> switch 2 · router 3</li>
+      <li data-s="2" data-cap="Switch table নিজে শেখে (self-learning); router-এর forwarding table routing algorithm দিয়ে বানানো।"><b>Table:</b> learning · routing algorithm</li>
+      <li data-s="3" data-cap="Switch broadcast ছড়ায়, router ছড়ায় না — router broadcast domain আলাদা করে।"><b>Broadcast:</b> switch ছড়ায় · router আটকায়</li>
+      <li data-s="4" data-cap="তাই বড় network-এ router দিয়ে subnet ভাগ করা হয়।"><b>ফল:</b> বড় network = router-এ subnet</li>
+    </ul>
+    <div class="dia">
+      <table class="tb" style="font-size:15px">
+        <tr><th></th><th>switch</th><th>router</th></tr>
+        <tr data-s="1"><td>layer</td><td>link (2)</td><td>network (3)</td></tr>
+        <tr data-s="1"><td>address</td><td>MAC</td><td>IP</td></tr>
+        <tr data-s="2"><td>table</td><td>self-learning</td><td>routing algorithm</td></tr>
+        <tr data-s="3"><td>broadcast</td><td>flood করে</td><td>আটকায় (domain ভাগ)</td></tr>
+        <tr data-s="2"><td>configuration</td><td>plug-and-play</td><td>লাগে</td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 11 PART 3 ============ -->
+<section id="part-3" class="dark divider" data-background-color="#1a1a1a" data-part="Part 3 · A day in the life" data-cap="Part 3: retrospective — একটা web page request-এর পুরো গল্প।">
+  <div class="kicker">Part 3</div>
+  <h1>A day in the life of a web page request</h1>
+  <div class="rule"></div>
+  <ol class="plist"></ol>
+</section>
+
+<!-- ============ 12 ============ -->
+<section id="day-scenario" data-part="Part 3 · A day in the life" data-cap="Scenario: ছাত্র laptop-কে campus network-এ লাগিয়ে www.google.com খুলছে।">
+  <div class="nosrc part">আংশিক ফাইলে (শিরোনাম) · বাকিটা বই থেকে</div>
+  <div class="kicker">Class 24 · Retrospective (6.7)</div>
+  <h2>Scenario ও পুরো যাত্রা</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="Laptop campus Ethernet-এ plug-in করলো; এখনও কোনো IP address নেই।"><b>শুরু:</b> laptop, IP নেই</li>
+      <li data-s="2" data-cap="ধাপ ১: DHCP — IP, router address, DNS server, mask।"><b>১ DHCP</b> · <b>২ ARP</b> (router-এর MAC)</li>
+      <li data-s="3" data-cap="ধাপ ৩: DNS — www.google.com-এর IP address। এর জন্য router-এর MAC লাগে (ARP)।"><b>৩ DNS</b> — নাম → IP</li>
+      <li data-s="4" data-cap="ধাপ ৪, ৫: TCP connection (3-way handshake), তারপর HTTP request ও reply।"><b>৪ TCP</b> · <b>৫ HTTP</b></li>
+      <li data-s="5" data-cap="Web page browser-এ দেখা যায়। এতে application, transport, network ও link — সব layer কাজ করেছে।"><b>ফল:</b> page — সব layer একসাথে</li>
+    </ul>
+    <div class="dia">
+      <svg viewBox="0 0 600 340">
+        <g data-s="1"><rect x="10" y="140" width="90" height="50" rx="8" class="o"/><text x="55" y="170" text-anchor="middle" class="b">laptop</text></g>
+        <g data-s="2"><path class="lB" d="M100,165 H170" marker-end="url(#ahB)"/><rect x="172" y="120" width="110" height="90" rx="8" class="dk"/><text x="227" y="150" text-anchor="middle" class="b w">router</text><text x="227" y="170" text-anchor="middle" class="mw">DHCP · gateway</text><text x="227" y="190" text-anchor="middle" class="mw">ARP</text></g>
+        <g data-s="3"><path class="lB" d="M282,150 H340" marker-end="url(#ahB)"/><rect x="342" y="70" width="110" height="60" rx="8" class="oG"/><text x="397" y="95" text-anchor="middle" class="b">DNS</text><text x="397" y="113" text-anchor="middle" class="m">server</text></g>
+        <g data-s="4"><path class="lB" d="M282,180 H340" marker-end="url(#ahB)"/><rect x="342" y="170" width="110" height="60" rx="8" class="oR"/><text x="397" y="195" text-anchor="middle" class="b">www</text><text x="397" y="213" text-anchor="middle" class="m">google.com</text></g>
+        <g data-s="5"><rect x="150" y="270" width="300" height="44" rx="8" class="oB"/><text x="300" y="298" text-anchor="middle" class="b">browser-এ page ✓</text></g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 13 ============ -->
+<section id="day-steps" data-part="Part 3 · A day in the life" data-cap="একটা web request-এর সব message এক diagram-এ।">
+  <div class="nosrc part">আংশিক ফাইলে (শিরোনাম) · বাকিটা বই থেকে</div>
+  <div class="kicker">Class 24 · Retrospective: message by message</div>
+  <h2>পুরো message sequence</h2>
+  <div class="cols w">
+    <ul class="bul">
+      <li data-s="1" data-cap="DHCP: request UDP-তে, IP-তে, Ethernet broadcast frame-এ; router-এ থাকা DHCP server ACK-এ IP, gateway, DNS, mask দেয়।"><b>১ DHCP:</b> IP, gateway, DNS, mask</li>
+      <li data-s="2" data-cap="ARP: gateway-র MAC জানতে broadcast query; router unicast reply।"><b>২ ARP:</b> gateway-র MAC</li>
+      <li data-s="3" data-cap="DNS: UDP query www.google.com-এর IP জানতে, Ethernet frame-এর dest MAC = gateway; DNS server reply।"><b>৩ DNS:</b> নাম → IP</li>
+      <li data-s="4" data-cap="TCP: SYN → SYNACK → ACK, port 80-এ web server-এর সাথে connection।"><b>৪ TCP:</b> 3-way handshake</li>
+      <li data-s="5" data-cap="HTTP: GET request, তারপর web page-এর reply। Browser render করে।"><b>৫ HTTP:</b> GET → page</li>
+    </ul>
+    <div class="dia">
+      <seq hosts="Laptop|Router|DNS server|Web server" w="640" ml="70" mr="60" rowh="30">
+        <msg f="0" t="1" y="0" dy="0.8" l="DHCP request" lp="0.5" s="1"/>
+        <msg f="1" t="0" y="0.9" dy="0.8" l="DHCP ACK" lp="0.5" k="a" s="1"/>
+        <msg f="0" t="1" y="2" dy="0.8" l="ARP query" lp="0.5" s="2"/>
+        <msg f="1" t="0" y="2.9" dy="0.8" l="ARP reply" lp="0.5" k="a" s="2"/>
+        <msg f="0" t="2" y="4" dy="1.2" l="DNS query" lp="0.3" s="3"/>
+        <msg f="2" t="0" y="5.3" dy="1.2" l="DNS reply (IP)" lp="0.3" k="a" s="3"/>
+        <msg f="0" t="3" y="6.8" dy="1.4" l="TCP SYN" lp="0.2" s="4"/>
+        <msg f="3" t="0" y="8.3" dy="1.4" l="SYNACK" lp="0.2" k="a" s="4"/>
+        <msg f="0" t="3" y="9.8" dy="1.4" l="HTTP GET" lp="0.2" s="5"/>
+        <msg f="3" t="0" y="11.3" dy="1.4" l="HTTP reply (page)" lp="0.2" k="a" s="5"/>
+      </seq>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 14 PART 4 ============ -->
+<section id="part-4" class="dark divider" data-background-color="#1a1a1a" data-part="Part 4 · Practice" data-cap="Part 4: Study guide-এর প্রশ্ন।">
+  <div class="kicker">Part 4</div>
+  <h1>Practice</h1>
+  <div class="rule"></div>
+  <ol class="plist"></ol>
+</section>
+
+<!-- ============ 15 ============ -->
+<section id="practice" data-part="Part 4 · Practice" data-cap="Study guide Exercise 1 ও Knowledge Test #1 — আগে নিজে ভাবো, তারপর Show answer।">
+  <div class="kicker">Study guide · Exercise 1 · Knowledge Test #1</div>
+  <h2>Practice questions</h2>
+  <div class="qa">
+    <div class="q" data-s="1" data-cap="KT#1 Q3 ও Q4।">
+      <div class="qn">KT#1 · Q3, Q4</div>
+      <div class="qt">NIC-তে MAC address কেন দরকার? LAN-এ ARP কেন ব্যবহার হয়?</div>
+      <button>Show answer</button>
+      <div class="ans"><div><ul>
+        <li><b>MAC:</b> link-layer-এ frame কার জন্য তা চেনা; hardware-এ লেখা থাকায় আগে থেকে আলাদা configuration ছাড়াই চলে।</li>
+        <li><b>ARP:</b> IP address জানা আছে, MAC নেই — একই subnet-এর মধ্যে IP থেকে MAC বের করতে।</li>
+      </ul></div></div>
+    </div>
+    <div class="q" data-s="2" data-cap="Exercise 1 (i), (ii): ARP কেন, কে reply দেয়।">
+      <div class="qn">Exercise 1 · (i), (ii)</div>
+      <div class="qt">(i) ARP কেন লাগে? (ii) C একটা ARP request পাঠালে কোন IP address সাড়া দেবে?</div>
+      <button>Show answer</button>
+      <div class="ans"><div><ul>
+        <li>(i) Frame পাঠাতে next-hop-এর MAC লাগে, কিন্তু আমরা IP জানি ⇒ ARP।</li>
+        <li>(ii) Request-এ যে IP address খোঁজা হয়েছে, <b>শুধু সেই IP-র মালিক interface</b> reply দেয় (বাকিরা উপেক্ষা করে)। <i>(figure না থাকায় সাধারণ নিয়ম)</i></li>
+      </ul></div></div>
+    </div>
+    <div class="q" data-s="3" data-cap="Exercise 1 (iii): কোন address কোথায়।">
+      <div class="qn">Exercise 1 · (iii) পদ্ধতি</div>
+      <div class="qt">C থেকে A-র datagram: প্রতিটা point-এ MAC ও IP src/dst কীভাবে ঠিক করবে?</div>
+      <button>Show answer</button>
+      <div class="ans"><div><ul>
+        <li><b>IP src/dst:</b> সব point-এ একই (C, A)।</li>
+        <li><b>MAC:</b> প্রতিটা link-এ আলাদা — frame-এর source = ওই link-এর পাঠানো interface, dest = পরের hop-এর interface (router-এর interface অথবা A)।</li>
+        <li><i>(figure না থাকায় পদ্ধতি; সংখ্যা figure থেকে)</i></li>
+      </ul></div></div>
+    </div>
+    <div class="q" data-s="4" data-cap="KT Q7 (a): একই subnet-এ E থেকে F।">
+      <div class="qn">KT#1 · Q7 (a)</div>
+      <div class="qt">Switch দিয়ে জোড়া একই subnet-এ E থেকে F-এ datagram। Router সাহায্য করবে কি? Frame-এর address?</div>
+      <button>Show answer</button>
+      <div class="ans"><div><ul>
+        <li><b>না</b> — F একই subnet-এ, E সরাসরি frame পাঠায়, router লাগে না।</li>
+        <li>IP src = E, dst = F · MAC src = E, dst = F (switch address বদলায় না)। <i>(আমার করা সমাধান)</i></li>
+      </ul></div></div>
+    </div>
+    <div class="q" data-s="5" data-cap="KT Q7 (b): অন্য subnet-এর B-র জন্য ARP।">
+      <div class="qn">KT#1 · Q7 (b)</div>
+      <div class="qt">E থেকে অন্য subnet-এর B-তে datagram — E কি B-র MAC-এর জন্য ARP করবে? R1-এ পৌঁছানো frame-এর address?</div>
+      <button>Show answer</button>
+      <div class="ans"><div><ul>
+        <li><b>না</b> — B অন্য subnet, তাই E ARP করে <b>R1-এর interface-এর MAC</b>।</li>
+        <li>Frame: IP src = E, dst = B · MAC src = E, <b>MAC dst = R1-এর (E-র দিকের) interface</b>। <i>(আমার করা সমাধান)</i></li>
+      </ul></div></div>
+    </div>
+    <div class="q" data-s="6" data-cap="KT Q7 (c): ARP request ও switch।">
+      <div class="qn">KT#1 · Q7 (c)</div>
+      <div class="qt">A broadcast ARP request পাঠালে switch S1 কী করে? R1 পায়? B কি A-র MAC-এর জন্য query করবে?</div>
+      <button>Show answer</button>
+      <div class="ans"><div><ul>
+        <li>S1 broadcast frame <b>flood</b> করে (আসা port ছাড়া সবখানে) এবং A-র MAC <b>শিখে</b> নেয়।</li>
+        <li>R1 request <b>পায়, কিন্তু Subnet 2-তে forward করে না</b> (router broadcast আটকায়)।</li>
+        <li>B <b>query করে না</b> — A-র request-এই A-র IP ও MAC আছে; B সরাসরি unicast reply দেয়, আর S1 reply শুধু A-র port-এ পাঠায়। <i>(আমার করা সমাধান)</i></li>
+      </ul></div></div>
+    </div>
+  </div>
+</section>
+
+</div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+<script src="../../shared/course.js"></script>
+<script src="../../shared/diagrams.js"></script>
+<script src="../../shared/deck.js"></script>
+<script>Deck.start({ cls: 24 });</script>
+</body>
+</html>

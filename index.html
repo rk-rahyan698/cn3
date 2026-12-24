@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CSE 323 · Chapter 3 · Transport Layer — slides</title>
+<title>CSE 323 · Computer Networks — slides</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap">
 <style>
@@ -35,12 +35,12 @@
 <body>
 <header>
   <div class="kicker" id="code">CSE 323 · Computer Networks</div>
-  <h1>Chapter 3 — Transport Layer</h1>
+  <h1>Transport · Network · Link Layer</h1>
   <div class="rule"></div>
-  <p>Kurose &amp; Ross, <em>Computer Networking: A Top-Down Approach</em>. পাঁচটা class, পাঁচটা visual slide deck — Bangla + English, step-by-step diagram সহ।</p>
+  <p>Kurose &amp; Ross, <em>Computer Networking: A Top-Down Approach</em>. Class 13 থেকে 24, প্রতিটা class-এর একটা visual slide deck — Bangla + English, step-by-step diagram সহ।</p>
 </header>
 <main>
-  <div class="grid" id="grid"></div>
+  <div id="chs"></div>
   <h2>Keyboard</h2>
   <div class="keys">
     <div><kbd>→</kbd><kbd>Space</kbd> পরের ধাপ</div>
@@ -54,14 +54,18 @@
 <footer>Each class is one self-contained page under <code>classes/</code>. Shared design system lives in <code>shared/</code>.</footer>
 <script src="shared/course.js"></script>
 <script>
-  var C = window.COURSE, g = document.getElementById('grid');
+  var C = window.COURSE;
   document.getElementById('code').textContent = C.code + ' · ' + C.name;
-  g.innerHTML = C.classes.map(function (c) {
+  function card(c) {
     return '<a class="card" href="classes/' + c.slug + '/index.html">' +
       '<div class="n">CLASS ' + c.n + '</div><div class="t">' + c.title + '</div>' +
       '<div class="s">class slides ' + c.slides + '</div>' +
       '<ul>' + c.topics.map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ul>' +
       '<div class="go">Open deck →</div></a>';
+  }
+  document.getElementById('chs').innerHTML = Object.keys(C.chapters).map(function (k) {
+    return '<h2 style="margin-top:36px">' + C.chapters[k] + '</h2><div class="grid">' +
+      C.classes.filter(function (c) { return c.ch == k; }).map(card).join('') + '</div>';
   }).join('');
 </script>
 </body>

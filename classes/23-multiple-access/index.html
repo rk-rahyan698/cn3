@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Class 23 — Multiple access protocols</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css">
+<link rel="stylesheet" href="../../shared/theme.css">
+</head>
+<body>
+<div class="reveal"><div class="slides">
+
+<!-- ============ 01 TITLE ============ -->
+<section id="title" class="dark" data-background-color="#1a1a1a" data-cap="Class 23 শুরু — → বা Space চাপো পরের ধাপের জন্য।">
+  <div class="tgrid">
+    <div>
+      <div class="kicker">CSE 323 · Chapter 6 · Class 23</div>
+      <h1>Multiple<br>access<br>protocols</h1>
+      <div class="rule"></div>
+      <div class="sub">channel partitioning · random access · taking turns</div>
+      <div class="learn"><span class="lk">আজ শিখবো</span>
+        Shared channel-এ কার পালা — তিন ধরনের MAC protocol<br>
+        TDMA/FDMA, ALOHA, CSMA, CSMA/CD (binary backoff)<br>
+        Polling ও token passing — আর study guide-এর হিসাব
+      </div>
+      <div class="course">Study guide Ch. 6 (6.3) + বইয়ের Ch. 6.3 — ⚠ ALOHA ও কিছু ধারণা ফাইলে নেই, বই থেকে (চিহ্ন দেওয়া)<br>→ / Space: পরের ধাপ · ←: আগের ধাপ · M: সব slide · R: আবার দেখাও</div>
+    </div>
+    <div class="tl" data-fill></div>
+  </div>
+</section>
+
+<!-- ============ 02 PART 1 ============ -->
+<section id="part-1" class="dark divider" data-background-color="#1a1a1a" data-part="Part 1 · Why MAC protocols" data-cap="Part 1: কেন multiple access protocol লাগে।">
+  <div class="kicker">Part 1</div>
+  <h1>Why multiple access?</h1>
+  <div class="rule"></div>
+  <ol class="plist"></ol>
+</section>
+
+<!-- ============ 03 ============ -->
+<section id="why-mac" data-part="Part 1 · Why MAC protocols" data-cap="একটা shared broadcast channel — একসাথে দুজন পাঠালে collision।">
+  <div class="kicker">Study guide · Knowledge Test #1 Q2</div>
+  <h2>Shared channel ও collision</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="দুই ধরনের link: point-to-point (দুই প্রান্ত, ঝামেলা নেই) আর broadcast link (অনেক node এক channel শেয়ার করে — Ethernet, WiFi)।"><b>Broadcast link:</b> অনেক node, এক channel</li>
+      <li data-s="2" data-cap="সবাই সবার frame শোনে। দুজন একসাথে পাঠালে সংকেত মিশে যায় — collision, কেউ বুঝতে পারে না।"><b>Collision:</b> দুই frame একসাথে ⇒ নষ্ট</li>
+      <li data-s="3" data-cap="তাই লাগে multiple access protocol: কে কখন পাঠাবে তার নিয়ম। এটা distributed algorithm — channel দিয়েই সমন্বয়, আলাদা channel ছাড়া।"><b>MAC protocol:</b> কে কখন পাঠাবে তার নিয়ম</li>
+      <li data-s="4" data-cap="তিন শ্রেণি: channel partitioning, random access, taking turns।"><b>তিন শ্রেণি:</b> partitioning · random · turns</li>
+    </ul>
+    <div class="dia">
+      <svg viewBox="0 0 600 320">
+        <g data-s="1"><path class="ln" d="M40,150 H560"/>
+          <rect x="60" y="86" width="60" height="40" rx="6" class="o"/><text x="90" y="111" text-anchor="middle" class="m b">A</text><path class="ln" d="M90,126 V150"/>
+          <rect x="190" y="86" width="60" height="40" rx="6" class="o"/><text x="220" y="111" text-anchor="middle" class="m b">B</text><path class="ln" d="M220,126 V150"/>
+          <rect x="320" y="86" width="60" height="40" rx="6" class="o"/><text x="350" y="111" text-anchor="middle" class="m b">C</text><path class="ln" d="M350,126 V150"/>
+          <rect x="450" y="86" width="60" height="40" rx="6" class="o"/><text x="480" y="111" text-anchor="middle" class="m b">D</text><path class="ln" d="M480,126 V150"/>
+          <text x="300" y="176" text-anchor="middle" class="m">shared broadcast channel</text></g>
+        <g data-s="2"><path class="lR" d="M90,128 V148" marker-end="url(#ahR)"/><path class="lR" d="M480,128 V148" marker-end="url(#ahR)"/>
+          <circle cx="285" cy="150" r="34" class="red-o"/><text x="285" y="153" text-anchor="middle" class="mi b tR">collision</text></g>
+        <g data-s="3"><rect x="60" y="206" width="450" height="40" rx="8" class="oB"/><text x="285" y="232" text-anchor="middle" class="mi b">MAC protocol: কার পালা — channel দিয়েই ঠিক হয়</text></g>
+        <g data-s="4">
+          <rect x="60" y="260" width="140" height="44" rx="8" class="oG"/><text x="130" y="287" text-anchor="middle" class="m b">channel partitioning</text>
+          <rect x="220" y="260" width="140" height="44" rx="8" class="oR"/><text x="290" y="287" text-anchor="middle" class="m b">random access</text>
+          <rect x="380" y="260" width="130" height="44" rx="8" class="oB"/><text x="445" y="287" text-anchor="middle" class="m b">taking turns</text>
+        </g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 04 ============ -->
+<section id="ideal" data-part="Part 1 · Why MAC protocols" data-cap="আদর্শ MAC protocol-এর বৈশিষ্ট্য।">
+  <div class="nosrc">ফাইলে নেই · বই থেকে</div>
+  <div class="kicker">Class 23 · Ideal multiple access protocol</div>
+  <h2>আদর্শ MAC protocol-এর চার শর্ত</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="Channel-এর rate R bps। একা একটা node থাকলে সে পুরো R rate পাবে।"><b>১:</b> একা node ⇒ পুরো R</li>
+      <li data-s="2" data-cap="M টা node সক্রিয় থাকলে প্রত্যেকে গড়ে R/M।"><b>২:</b> M node ⇒ প্রত্যেকে R/M</li>
+      <li data-s="3" data-cap="Fully decentralized — কোনো master node বা clock synchronization লাগবে না।"><b>৩:</b> decentralized — master নেই</li>
+      <li data-s="4" data-cap="সহজ ও সস্তা — বাস্তবায়ন কঠিন হলে চলবে না।"><b>৪:</b> simple</li>
+    </ul>
+    <div class="dia">
+      <div class="stack">
+        <div class="obox blue" data-s="1"><b>1 node</b> active ⇒ throughput = <b class="mono">R</b></div>
+        <div class="obox green" data-s="2"><b>M node</b> active ⇒ প্রত্যেকে <b class="mono">R / M</b></div>
+        <div class="obox" data-s="3"><b>Decentralized:</b> single point of failure নেই</div>
+        <div class="obox" data-s="4"><b>Simple:</b> ছোট hardware-এও চলে</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 05 PART 2 ============ -->
+<section id="part-2" class="dark divider" data-background-color="#1a1a1a" data-part="Part 2 · Channel partitioning" data-cap="Part 2: channel partitioning — TDMA ও FDMA।">
+  <div class="kicker">Part 2</div>
+  <h1>Channel partitioning</h1>
+  <div class="rule"></div>
+  <ol class="plist"></ol>
+</section>
+
+<!-- ============ 06 ============ -->
+<section id="tdma-fdma" data-part="Part 2 · Channel partitioning" data-cap="TDMA সময় ভাগ করে, FDMA frequency ভাগ করে।">
+  <div class="kicker">Class 23 · TDMA &amp; FDMA</div>
+  <h2>TDMA ও FDMA</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="TDMA (time division multiple access): সময়কে round-এ ভাগ; প্রতি round-এ প্রতি node-এর একটা নির্দিষ্ট slot।"><b>TDMA:</b> প্রতি node-এর নিজের time slot</li>
+      <li data-s="2" data-cap="Node-এর পাঠানোর কিছু না থাকলে তার slot খালি যায় — channel অপচয়।"><b>অসুবিধা:</b> idle slot নষ্ট</li>
+      <li data-s="3" data-cap="FDMA (frequency division multiple access): পুরো frequency band-কে ভাগ করে প্রতি node-কে একটা ছোট band।"><b>FDMA:</b> প্রতি node-এর নিজের frequency band</li>
+      <li data-s="4" data-cap="দুটোতেই collision নেই, নিরপেক্ষ — কিন্তু একা node-ও শুধু R/N পায়।"><b>সুবিধা:</b> collision নেই · <b>অসুবিধা:</b> একা node R/N</li>
+    </ul>
+    <div class="dia">
+      <svg viewBox="0 0 600 340">
+        <g data-s="1">
+          <text x="150" y="16" text-anchor="middle" class="mi b">TDMA (6 station)</text>
+          <rect x="10" y="30" width="46" height="50" class="oB"/><rect x="56" y="30" width="46" height="50" class="oG"/><rect x="102" y="30" width="46" height="50" class="oR"/><rect x="148" y="30" width="46" height="50" class="oB"/><rect x="194" y="30" width="46" height="50" class="oG"/><rect x="240" y="30" width="46" height="50" class="oR"/>
+          <text x="33" y="60" text-anchor="middle" class="m b">1</text><text x="79" y="60" text-anchor="middle" class="m b">3</text><text x="125" y="60" text-anchor="middle" class="m b">4</text><text x="171" y="60" text-anchor="middle" class="m b">1</text><text x="217" y="60" text-anchor="middle" class="m b">3</text><text x="263" y="60" text-anchor="middle" class="m b">4</text>
+        </g>
+        <g data-s="2"><rect x="56" y="30" width="46" height="50" class="cU"/><rect x="194" y="30" width="46" height="50" class="cU"/>
+          <text x="148" y="100" text-anchor="middle" class="m tR">2, 5, 6-এর slot খালি (নষ্ট)</text></g>
+        <g data-s="3">
+          <text x="450" y="16" text-anchor="middle" class="mi b">FDMA (4 station)</text>
+          <rect x="340" y="30" width="220" height="40" class="oB"/><rect x="340" y="70" width="220" height="40" class="oG"/><rect x="340" y="110" width="220" height="40" class="oR"/><rect x="340" y="150" width="220" height="40" class="oB"/>
+          <text x="450" y="55" text-anchor="middle" class="m b">station 1</text><text x="450" y="95" text-anchor="middle" class="m b">station 2</text><text x="450" y="135" text-anchor="middle" class="m b">station 3</text><text x="450" y="175" text-anchor="middle" class="m b">station 4</text>
+          <text x="330" y="120" text-anchor="end" class="m">frequency ↑</text>
+        </g>
+        <g data-s="4"><rect x="40" y="230" width="520" height="70" rx="8" class="oG"/><text x="300" y="258" text-anchor="middle" class="b">collision-free ও fair</text><text x="300" y="282" text-anchor="middle" class="mi tR">কিন্তু একা active node-ও পায় শুধু R / N</text></g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 07 PART 3 ============ -->
+<section id="part-3" class="dark divider" data-background-color="#1a1a1a" data-part="Part 3 · Random access" data-cap="Part 3: random access — ALOHA, CSMA, CSMA/CD।">
+  <div class="kicker">Part 3</div>
+  <h1>Random access protocols</h1>
+  <div class="rule"></div>
+  <ol class="plist"></ol>
+</section>
+
+<!-- ============ 08 ============ -->
+<section id="aloha" data-part="Part 3 · Random access" data-cap="Slotted ALOHA: সময় slot-এ ভাগ, collision হলে সম্ভাবনা p দিয়ে আবার চেষ্টা।">
+  <div class="nosrc">ফাইলে নেই · বই থেকে</div>
+  <div class="kicker">Class 23 · Slotted ALOHA</div>
+  <h2>Slotted ALOHA</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="Random access: node ইচ্ছামতো পাঠায়; collision হলে random সময় অপেক্ষা করে আবার। Slotted ALOHA-তে সব frame সমান আকার, সময় slot-এ ভাগ, সবাই slot-এর শুরুতে পাঠায়।"><b>Setup:</b> সমান frame, সময় slot-এ ভাগ</li>
+      <li data-s="2" data-cap="Node frame পেলে পরের slot-এ পাঠায়। কোনো collision না হলে সফল; হলে p সম্ভাবনায় পরের প্রতিটা slot-এ আবার চেষ্টা।"><b>Collision হলে:</b> p সম্ভাবনায় আবার</li>
+      <li data-s="3" data-cap="সুবিধা: একা node পুরো rate-এ পাঠায়, সরল। অসুবিধা: collision slot ও খালি slot নষ্ট, আর clock sync লাগে।"><b>সুবিধা:</b> একা node পুরো R · <b>অসুবিধা:</b> নষ্ট slot</li>
+      <li data-s="4" data-cap="Efficiency: অনেক node, সবার p সর্বোত্তম হলে সর্বোচ্চ 1/e ≈ 37%।"><b>Efficiency:</b> সর্বোচ্চ 1/e ≈ 0.37</li>
+    </ul>
+    <div class="dia">
+      <svg viewBox="0 0 600 320">
+        <g data-s="1">
+          <text x="10" y="40" class="m b">node 1</text><text x="10" y="90" class="m b">node 2</text><text x="10" y="140" class="m b">node 3</text><text x="10" y="196" class="m">channel</text>
+          <path class="lg" d="M70,10 V210 M170,10 V210 M270,10 V210 M370,10 V210 M470,10 V210 M570,10 V210"/>
+        </g>
+        <g data-s="2">
+          <rect x="74" y="22" width="92" height="30" class="oB"/><text x="120" y="42" text-anchor="middle" class="m b">1</text><rect x="274" y="22" width="92" height="30" class="oB"/><text x="320" y="42" text-anchor="middle" class="m b">1</text>
+          <rect x="74" y="72" width="92" height="30" class="oG"/><text x="120" y="92" text-anchor="middle" class="m b">2</text><rect x="374" y="72" width="92" height="30" class="oG"/><text x="420" y="92" text-anchor="middle" class="m b">2</text>
+          <rect x="74" y="122" width="92" height="30" class="oR"/><text x="120" y="142" text-anchor="middle" class="m b">3</text><rect x="274" y="122" width="92" height="30" class="oR"/><text x="320" y="142" text-anchor="middle" class="m b">3</text><rect x="474" y="122" width="92" height="30" class="oR"/><text x="520" y="142" text-anchor="middle" class="m b">3</text>
+        </g>
+        <g data-s="3">
+          <rect x="74" y="180" width="92" height="30" class="cR"/><text x="120" y="200" text-anchor="middle" class="m b tR">C</text>
+          <rect x="174" y="180" width="92" height="30" class="cU"/><text x="220" y="200" text-anchor="middle" class="m">E</text>
+          <rect x="274" y="180" width="92" height="30" class="cR"/><text x="320" y="200" text-anchor="middle" class="m b tR">C</text>
+          <rect x="374" y="180" width="92" height="30" class="cA"/><text x="420" y="200" text-anchor="middle" class="m b tG">S</text>
+          <rect x="474" y="180" width="92" height="30" class="cA"/><text x="520" y="200" text-anchor="middle" class="m b tG">S</text>
+          <text x="300" y="240" text-anchor="middle" class="m">C = collision · E = empty · S = success</text>
+        </g>
+        <g data-s="4"><rect x="150" y="256" width="300" height="44" rx="8" class="dk"/><text x="300" y="284" text-anchor="middle" class="b w">max efficiency = 1/e ≈ 37%</text></g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 09 ============ -->
+<section id="aloha-eff" data-part="Part 3 · Random access" data-cap="Slotted বনাম pure ALOHA-র efficiency।">
+  <div class="nosrc">ফাইলে নেই · বই থেকে</div>
+  <div class="kicker">Class 23 · ALOHA efficiency</div>
+  <h2>Pure ALOHA-র efficiency অর্ধেক</h2>
+  <div class="cols w">
+    <ul class="bul">
+      <li data-s="1" data-cap="Slotted ALOHA-তে প্রতি slot-এ সফল হওয়ার সম্ভাবনা N·p·(1−p)^(N−1)। N বড় হলে সর্বোচ্চ 1/e ≈ 0.37।"><b>Slotted:</b> সর্বোচ্চ 1/e ≈ 0.37</li>
+      <li data-s="2" data-cap="Pure (unslotted) ALOHA: sync লাগে না — frame এলেই পাঠায়। কিন্তু collision-এর window দ্বিগুণ হয়ে যায়।"><b>Pure ALOHA:</b> sync ছাড়া, frame এলেই পাঠায়</li>
+      <li data-s="3" data-cap="Pure ALOHA-র সর্বোচ্চ efficiency 1/(2e) ≈ 0.18 — slotted-এর অর্ধেক।"><b>Pure:</b> সর্বোচ্চ 1/(2e) ≈ 0.18</li>
+    </ul>
+    <div class="dia">
+      <plot w="620" h="340" xmin="0" xmax="4" ymin="0" ymax="40" xt="0.5" yt="10" xl="offered load (N·p)" yl="efficiency (%)">
+        <ser pts="0,0.0 0.25,19.5 0.5,30.3 0.75,35.4 1,36.8 1.5,33.5 2,27.1 3,14.9 4,7.3" c="b" l="slotted" lx="2.3" ly="30" s="1"/>
+        <ser pts="0,0.0 0.25,15.2 0.5,18.4 0.75,16.7 1,13.5 1.5,7.5 2,3.7 3,0.7 4,0.1" c="r" l="pure" lx="1.7" ly="11.5" s="3"/>
+        <hl y="36.8" l="1/e" c="g" s="1"/><hl y="18.4" l="1/(2e)" c="g" s="3"/>
+      </plot>
+    </div>
+  </div>
+  <div class="note">দুটো curve-ই সমীকরণ থেকে হিসাব করা (slotted: x·e⁻ˣ, pure: x·e⁻²ˣ)।</div>
+</section>
+
+<!-- ============ 10 ============ -->
+<section id="csma" data-part="Part 3 · Random access" data-cap="CSMA: পাঠানোর আগে channel শোনো — কিন্তু collision তবু হয়।">
+  <div class="kicker">Class 23 · CSMA</div>
+  <h2>CSMA: listen before talk</h2>
+  <div class="cols w">
+    <ul class="bul">
+      <li data-s="1" data-cap="Carrier sense multiple access: পাঠানোর আগে channel শোনো। idle হলে পাঠাও; busy হলে অপেক্ষা করো।"><b>Carrier sense:</b> idle হলে তবেই পাঠাও</li>
+      <li data-s="2" data-cap="A পাঠাতে শুরু করলো। তার signal B পর্যন্ত পৌঁছাতে propagation delay লাগে।"><b>Propagation delay:</b> signal পৌঁছাতে সময়</li>
+      <li data-s="3" data-cap="সেই ফাঁকে B channel idle পেয়ে নিজেও পাঠায় — দুই signal মাঝপথে মিশে যায়, collision।"><b>তবু collision:</b> B তখনও শোনেনি</li>
+      <li data-s="4" data-cap="Collision হলে পুরো frame-এর সময়টুকু নষ্ট — এই জন্য CSMA/CD: collision detect করে তৎক্ষণাৎ থামা।"><b>ফল:</b> নষ্ট সময় ⇒ CSMA/CD</li>
+    </ul>
+    <div class="dia">
+      <seq hosts="Node A|Node B" w="620" ml="150" mr="150" rowh="48">
+        <msg f="0" t="1" y="0" dy="3" l="A-র signal" lp="0.3" s="2"/>
+        <note h="0" y="0" l="channel idle ⇒|পাঠায়" side="l" c="b" s="1"/>
+        <msg f="1" t="0" y="1.5" dy="3" l="B-র signal" lp="0.3" hl s="3"/>
+        <note h="1" y="1.4" l="B শোনে — এখনও|idle মনে হয়|⇒ পাঠায়" side="r" c="r" s="3"/>
+        <note h="0" y="4.6" l="collision!" side="l" c="r" s="3"/>
+      </seq>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 11 ============ -->
+<section id="csma-cd" data-part="Part 3 · Random access" data-cap="CSMA/CD: collision শোনা মাত্র থামো, jam পাঠাও, backoff করো।">
+  <div class="kicker">Study guide · CSMA/CD algorithm</div>
+  <h2>CSMA/CD algorithm</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="Adapter datagram থেকে frame বানায়।"><b>১:</b> frame বানাও</li>
+      <li data-s="2" data-cap="Channel sense করো। idle হলে পাঠাতে শুরু; busy হলে idle না হওয়া পর্যন্ত অপেক্ষা।"><b>২:</b> channel sense — idle ⇒ পাঠাও</li>
+      <li data-s="3" data-cap="পাঠানোর সময়ও অন্য adapter-এর signal energy শোনো। পুরো frame কোনো বাধা ছাড়া গেলে শেষ।"><b>৩:</b> পাঠানোর সময়ও শোনো</li>
+      <li data-s="4" data-cap="অন্যের signal পেলে সাথে সাথে থামো আর 48-bit jam signal পাঠাও যাতে সবাই collision বোঝে।"><b>৪:</b> collision ⇒ abort + jam (48 bit)</li>
+      <li data-s="5" data-cap="Binary exponential backoff: m-তম collision-এর পর K ∈ {0,1,…,2^m−1} random বেছে K × 512 bit time অপেক্ষা, তারপর ধাপ ২।"><b>৫:</b> backoff: K × 512 bit time, তারপর ২</li>
+    </ul>
+    <div class="dia">
+      <svg viewBox="0 0 600 340">
+        <rect x="200" y="6" width="200" height="36" rx="8" class="o" data-s="1"/><text x="300" y="29" text-anchor="middle" class="b" data-s="1">frame ready</text>
+        <path class="ln" d="M300,42 V62" marker-end="url(#ah)" data-s="2"/>
+        <g data-s="2"><rect x="200" y="64" width="200" height="40" rx="8" class="oB"/><text x="300" y="89" text-anchor="middle" class="b">channel idle?</text><path class="ln" d="M200,84 H100 V64 H190" marker-end="url(#ah)"/><text x="130" y="76" class="m">busy: wait</text></g>
+        <path class="ln" d="M300,104 V124" marker-end="url(#ah)" data-s="2"/>
+        <g data-s="3"><rect x="200" y="126" width="200" height="40" rx="8" class="oG"/><text x="300" y="151" text-anchor="middle" class="b">transmit + listen</text><path class="ln" d="M400,146 H500" marker-end="url(#ah)"/><text x="450" y="138" text-anchor="middle" class="m tG">no collision</text><rect x="500" y="130" width="80" height="32" rx="6" class="oG"/><text x="540" y="151" text-anchor="middle" class="m b">done ✓</text></g>
+        <g data-s="4"><path class="lR" d="M300,166 V196" marker-end="url(#ahR)"/><text x="310" y="184" class="m tR">collision</text><rect x="200" y="198" width="200" height="40" rx="8" class="oR"/><text x="300" y="223" text-anchor="middle" class="b">abort + 48-bit jam</text></g>
+        <g data-s="5"><path class="lR" d="M300,238 V262" marker-end="url(#ahR)"/><rect x="170" y="264" width="260" height="46" rx="8" class="dk"/><text x="300" y="285" text-anchor="middle" class="b w">backoff: K ∈ {0 … 2ᵐ−1}</text><text x="300" y="302" text-anchor="middle" class="mw">wait K × 512 bit times</text>
+          <path class="lg dash" d="M170,287 H60 V84 H198" marker-end="url(#ahg)"/></g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 12 ============ -->
+<section id="ex3" data-part="Part 3 · Random access" data-cap="Exercise 3: A-র 5টা collision, B-র 3টা; K-র সর্বোচ্চ মান আর অপেক্ষার সময়।">
+  <div class="kicker">Study guide · Exercise 3</div>
+  <h2>Exercise 3: backoff-এর হিসাব</h2>
+  <div class="cols w">
+    <ul class="bul">
+      <li data-s="1" data-cap="m-তম collision-এর পর K বাছা হয় {0, 1, …, 2^m − 1} থেকে। (বইয়ে m সর্বোচ্চ 10 পর্যন্ত ধরা হয়।)"><b>নিয়ম:</b> K ∈ {0 … 2ᵐ − 1}</li>
+      <li data-s="2" data-cap="(a) A-র 5টা collision ⇒ K ∈ {0 … 31} ⇒ সর্বোচ্চ 2⁵ − 1 = 31।"><b>(a) A:</b> m = 5 ⇒ K সর্বোচ্চ <b>31</b></li>
+      <li data-s="3" data-cap="B-র 3টা collision ⇒ K ∈ {0 … 7} ⇒ সর্বোচ্চ 2³ − 1 = 7।"><b>(a) B:</b> m = 3 ⇒ K সর্বোচ্চ <b>7</b></li>
+      <li data-s="4" data-cap="(b) Waiting time = K × 512 bit time। bit time 1 µs: A-র K = 10 ⇒ 5120 µs; B-র K = 5 ⇒ 2560 µs।"><b>(b)</b> A: <b>5120 µs</b> · B: <b>2560 µs</b></li>
+    </ul>
+    <div class="dia">
+      <table class="tb mono" style="font-size:14px">
+        <tr><th></th><th>collision m</th><th>K-র range</th><th>max K</th><th>K</th><th>wait = K×512×1µs</th></tr>
+        <tr data-s="2"><td><b>A</b></td><td>5</td><td>0 … 31</td><td><b>31</b></td><td data-s="4">10</td><td data-s="4"><b>5120 µs</b></td></tr>
+        <tr data-s="3"><td><b>B</b></td><td>3</td><td>0 … 7</td><td><b>7</b></td><td data-s="4">5</td><td data-s="4"><b>2560 µs</b></td></tr>
+      </table>
+      <div class="obox green" style="margin-top:14px" data-s="4">B-র অপেক্ষা কম ⇒ B আগে channel sense করবে, A-র আগে পাঠানোর সুযোগ।</div>
+    </div>
+  </div>
+  <div class="note">আমার করা সমাধান — study guide-এ উত্তর দেওয়া নেই।</div>
+</section>
+
+<!-- ============ 13 ============ -->
+<section id="q8" data-part="Part 3 · Random access" data-cap="Knowledge Test Q8: collision detect না করেই A কি শেষ করে ফেলতে পারে?">
+  <div class="kicker">Study guide · Knowledge Test #1 Q8</div>
+  <h2>Q8: A কি collision না জেনে শেষ করতে পারে?</h2>
+  <div class="cols w">
+    <ul class="bul">
+      <li data-s="1" data-cap="10 Mbps channel, A ও B-র মাঝে propagation delay 325 bit time। A t = 0-তে শুরু করে; সবচেয়ে ছোট frame = 512 + 64 = 576 bit time।"><b>দেওয়া:</b> delay = 325, frame = 576 bit time</li>
+      <li data-s="2" data-cap="A-র প্রথম bit B-তে পৌঁছায় t = 325-এ। B সবচেয়ে দেরিতে শুরু করতে পারে ঠিক তার আগে — t = 324।"><b>Worst case:</b> B শুরু করে t = 324-এ</li>
+      <li data-s="3" data-cap="B-র প্রথম bit A-তে পৌঁছাবে 324 + 325 = 649-এ।"><b>B-র signal A-তে:</b> t = 649</li>
+      <li data-s="4" data-cap="649 > 576: A তার frame 576-এ শেষ করে ফেলে, collision টের পায় না। উত্তর: হ্যাঁ, পারে — A ভুলভাবে ভাবে সফল হয়েছে।"><b>উত্তর:</b> হ্যাঁ — 649 &gt; 576</li>
+    </ul>
+    <div class="dia">
+      <seq hosts="A|B" w="620" ml="140" mr="140" rowh="44">
+        <msg f="0" t="1" y="0" dy="3.25" l="A-র প্রথম bit (t = 0 → 325)" lp="0.3" s="1"/>
+        <note h="0" y="0" l="t = 0|শুরু" side="l" c="b" s="1"/>
+        <note h="0" y="3.76" l="t = 576|A শেষ" side="l" c="g" s="4"/>
+        <msg f="1" t="0" y="3.24" dy="3.25" l="B-র signal (324 → 649)" lp="0.3" hl s="3"/>
+        <note h="1" y="3.24" l="t = 324|B শুরু" side="r" c="r" s="2"/>
+        <note h="0" y="6.49" l="t = 649|A টের পায়" side="l" c="r" s="3"/>
+      </seq>
+    </div>
+  </div>
+  <div class="note">আমার করা সমাধান (hint অনুসরণ করে); 1 row = 100 bit time ধরে আঁকা।</div>
+</section>
+
+<!-- ============ 14 ============ -->
+<section id="q9" data-part="Part 3 · Random access" data-cap="Knowledge Test Q9: backoff-এর পর retransmission কি আবার collide করে?">
+  <div class="kicker">Study guide · Knowledge Test #1 Q9</div>
+  <h2>Q9: backoff-এর পর আবার collision?</h2>
+  <div class="cols w">
+    <ul class="bul">
+      <li data-s="1" data-cap="দেওয়া: delay 245 bit time; A, B দুজন t = 0-তে শুরু; collision detect হয় t = 245-এ; K_A = 0, K_B = 1।"><b>দেওয়া:</b> delay 245 · K<sub>A</sub> = 0, K<sub>B</sub> = 1</li>
+      <li data-s="2" data-cap="48-bit jam শেষ হয় t = 245 + 48 = 293-এ (96-bit inter-frame gap ধরছি না)।"><b>jam শেষ:</b> t = 293</li>
+      <li data-s="3" data-cap="B সময় ঠিক করে 293 + 512 = 805-এ পুনরায় পাঠানোর জন্য।"><b>B-র schedule:</b> 293 + 512 = 805</li>
+      <li data-s="4" data-cap="A-র K = 0: সে অপেক্ষা করে না, channel idle হলেই পাঠায় — B-র jam-এর শেষ bit A-তে 293 + 245 = 538-এ; তাই A শুরু করে t = 538-এ।"><b>A শুরু করে:</b> t = 538</li>
+      <li data-s="5" data-cap="A-র প্রথম bit B-তে পৌঁছায় 538 + 245 = 783-এ — B-র schedule 805-এর আগে। B channel busy দেখে পাঠায় না। উত্তর: collision হয় না।"><b>A-র signal B-তে:</b> 783 &lt; 805 ⇒ B থামে</li>
+    </ul>
+    <div class="dia">
+      <table class="tb mono" style="font-size:14px">
+        <tr><th>সময় (bit time)</th><th>ঘটনা</th></tr>
+        <tr data-s="1"><td>0</td><td>A ও B দুজনেই শুরু করে</td></tr>
+        <tr data-s="1"><td>245</td><td>দুজনেই collision detect করে</td></tr>
+        <tr data-s="2"><td>293</td><td>jam signal শেষ (245 + 48)</td></tr>
+        <tr data-s="3"><td>805</td><td>B-র scheduled retransmission (293 + 512)</td></tr>
+        <tr data-s="4"><td>538</td><td>A channel idle পায়, শুরু করে (293 + 245)</td></tr>
+        <tr data-s="5"><td><b>783</b></td><td><b>A-র signal B-তে পৌঁছায় &lt; 805 ⇒ B refrain করে</b></td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="note">আমার করা সমাধান — 48-bit jam ধরে, 96-bit inter-frame gap উপেক্ষা করে; verify করে নিও।</div>
+</section>
+
+<!-- ============ 15 PART 4 ============ -->
+<section id="part-4" class="dark divider" data-background-color="#1a1a1a" data-part="Part 4 · Taking turns" data-cap="Part 4: taking turns — polling ও token passing।">
+  <div class="kicker">Part 4</div>
+  <h1>Taking-turns protocols</h1>
+  <div class="rule"></div>
+  <ol class="plist"></ol>
+</section>
+
+<!-- ============ 16 ============ -->
+<section id="turns" data-part="Part 4 · Taking turns" data-cap="Polling আর token passing — turn নিয়ে পাঠানো।">
+  <div class="kicker">Class 23 · Taking turns</div>
+  <h2>Polling ও token passing</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="Taking turns: channel partitioning-এর অপচয় আর random access-এর collision — দুটোই এড়ানোর চেষ্টা।"><b>লক্ষ্য:</b> দুটোর ভালো দিক</li>
+      <li data-s="2" data-cap="Polling: master node প্রতিটা slave-কে পালা দিয়ে জিজ্ঞেস করে — 'তোমার পাঠানোর কিছু আছে?'"><b>Polling:</b> master slave-কে ডাকে</li>
+      <li data-s="3" data-cap="Polling-এর সমস্যা: poll-এর overhead, delay, আর master fail হলে সব বন্ধ।"><b>সমস্যা:</b> overhead · master fail</li>
+      <li data-s="4" data-cap="Token passing (token ring): একটা token node থেকে node-এ ঘোরে; যার কাছে token, সেই পাঠায়।"><b>Token passing:</b> token যার, পালা তার</li>
+      <li data-s="5" data-cap="সমস্যা: token হারালে বা কোনো node fail করলে পুরো ring আটকে যায়।"><b>সমস্যা:</b> token হারানো · node fail</li>
+    </ul>
+    <div class="dia">
+      <svg viewBox="0 0 600 330">
+        <g data-s="2">
+          <text x="150" y="16" text-anchor="middle" class="mi b">polling</text>
+          <rect x="100" y="30" width="100" height="40" rx="8" class="dk"/><text x="150" y="55" text-anchor="middle" class="b w">master</text>
+          <rect x="20" y="150" width="70" height="40" rx="8" class="o"/><text x="55" y="175" text-anchor="middle" class="m b">slave 1</text>
+          <rect x="115" y="150" width="70" height="40" rx="8" class="o"/><text x="150" y="175" text-anchor="middle" class="m b">slave 2</text>
+          <rect x="210" y="150" width="70" height="40" rx="8" class="o"/><text x="245" y="175" text-anchor="middle" class="m b">slave 3</text>
+          <path class="lB" d="M130,70 L70,150" marker-end="url(#ahB)"/><path class="lg dash" d="M150,70 V150"/><path class="lg dash" d="M170,70 L230,150"/>
+          <text x="80" y="108" class="m tB">poll</text>
+        </g>
+        <g data-s="4">
+          <text x="450" y="16" text-anchor="middle" class="mi b">token ring</text>
+          <circle cx="450" cy="120" r="70" class="o"/>
+          <rect x="415" y="36" width="70" height="30" rx="6" class="oB"/><text x="450" y="56" text-anchor="middle" class="m b">node 1</text>
+          <rect x="500" y="105" width="70" height="30" rx="6" class="o"/><text x="535" y="125" text-anchor="middle" class="m b">node 2</text>
+          <rect x="415" y="176" width="70" height="30" rx="6" class="o"/><text x="450" y="196" text-anchor="middle" class="m b">node 3</text>
+          <rect x="330" y="105" width="70" height="30" rx="6" class="o"/><text x="365" y="125" text-anchor="middle" class="m b">node 4</text>
+          <path class="lR" d="M488,62 A70,70 0 0 1 508,98" marker-end="url(#ahR)"/><text x="490" y="90" class="m tR">token</text>
+        </g>
+        <g data-s="3"><rect x="20" y="230" width="260" height="34" rx="8" class="oR"/><text x="150" y="252" text-anchor="middle" class="m b tR">master fail ⇒ সব বন্ধ</text></g>
+        <g data-s="5"><rect x="320" y="230" width="260" height="34" rx="8" class="oR"/><text x="450" y="252" text-anchor="middle" class="m b tR">token lost / node fail ⇒ ring বন্ধ</text></g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 17 PART 5 ============ -->
+<section id="part-5" class="dark divider" data-background-color="#1a1a1a" data-part="Part 5 · Practice" data-cap="Part 5: Knowledge Test-এর প্রশ্ন।">
+  <div class="kicker">Part 5</div>
+  <h1>Practice</h1>
+  <div class="rule"></div>
+  <ol class="plist"></ol>
+</section>
+
+<!-- ============ 18 ============ -->
+<section id="practice" data-part="Part 5 · Practice" data-cap="Study guide Knowledge Test #1 — আগে নিজে ভাবো, তারপর Show answer।">
+  <div class="kicker">Study guide · Knowledge Test #1</div>
+  <h2>Practice questions</h2>
+  <div class="qa">
+    <div class="q" data-s="1" data-cap="Q2: কেন MAC protocol, তিন শ্রেণি।">
+      <div class="qn">Q2</div>
+      <div class="qt">Multiple access protocol কেন লাগে? তিনটা মূল শ্রেণি বর্ণনা করো।</div>
+      <button>Show answer</button>
+      <div class="ans"><div><ul>
+        <li>Shared broadcast channel-এ একসাথে পাঠালে collision — তাই কে কখন পাঠাবে সেই নিয়ম।</li>
+        <li><b>Channel partitioning</b> (TDMA/FDMA): সময়/frequency ভাগ — collision নেই, কিন্তু অপচয়।</li>
+        <li><b>Random access</b> (ALOHA, CSMA/CD): ইচ্ছামতো পাঠাও, collision হলে random backoff।</li>
+        <li><b>Taking turns</b> (polling, token): পালা নিয়ে।</li>
+      </ul></div></div>
+    </div>
+    <div class="q" data-s="2" data-cap="Q6: LAN-এ CSMA/CD কেন।">
+      <div class="qn">Q6</div>
+      <div class="qt">LAN-এ CSMA/CD কেন ব্যবহার হয়?</div>
+      <button>Show answer</button>
+      <div class="ans"><div><ul>
+        <li>Shared (বিশেষত পুরোনো hub-ভিত্তিক) Ethernet-এ collision অবশ্যম্ভাবী; CSMA/CD collision দ্রুত টের পেয়ে থামে (সময় বাঁচে) আর random backoff দিয়ে আবার চেষ্টা করে — decentralized ও সরল।</li>
+      </ul></div></div>
+    </div>
+    <div class="q" data-s="3" data-cap="Exercise 3 (a),(b)।">
+      <div class="qn">Exercise 3</div>
+      <div class="qt">A-র 5 collision, B-র 3 collision। সর্বোচ্চ K কত? K = 10 (A), 5 (B), bit time 1 µs ⇒ অপেক্ষা?</div>
+      <button>Show answer</button>
+      <div class="ans"><div><ul>
+        <li>সর্বোচ্চ K: A 31, B 7।</li>
+        <li>অপেক্ষা: A = 10 × 512 = 5120 µs; B = 5 × 512 = 2560 µs। <i>(আমার করা সমাধান)</i></li>
+      </ul></div></div>
+    </div>
+    <div class="q" data-s="4" data-cap="Q8 সংক্ষেপে।">
+      <div class="qn">Q8</div>
+      <div class="qt">Delay 325 bit time হলে A কি collision না টের পেয়ে frame শেষ করতে পারে?</div>
+      <button>Show answer</button>
+      <div class="ans"><div><ul>
+        <li>হ্যাঁ। B worst case t = 324-এ শুরু করে, signal A-তে পৌঁছায় t = 649 &gt; 576 (A-র frame শেষ)।</li>
+      </ul></div></div>
+    </div>
+    <div class="q" data-s="5" data-cap="Slotted ALOHA-র efficiency।">
+      <div class="qn">Concept check</div>
+      <div class="qt">Slotted ALOHA-র সর্বোচ্চ efficiency কত, pure ALOHA-র কত?</div>
+      <button>Show answer</button>
+      <div class="ans"><div><ul>
+        <li>Slotted: 1/e ≈ 37%। Pure: 1/(2e) ≈ 18%। <i>(বই থেকে)</i></li>
+      </ul></div></div>
+    </div>
+  </div>
+</section>
+
+</div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+<script src="../../shared/course.js"></script>
+<script src="../../shared/diagrams.js"></script>
+<script src="../../shared/deck.js"></script>
+<script>Deck.start({ cls: 23 });</script>
+</body>
+</html>

@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Class 20 — NAT & IPv6</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css">
+<link rel="stylesheet" href="../../shared/theme.css">
+</head>
+<body>
+<div class="reveal"><div class="slides">
+
+<!-- ============ 01 TITLE ============ -->
+<section id="title" class="dark" data-background-color="#1a1a1a" data-cap="Class 20 শুরু — → বা Space চাপো পরের ধাপের জন্য।">
+  <div class="tgrid">
+    <div>
+      <div class="kicker">CSE 323 · Chapter 4 · Class 20</div>
+      <h1>NAT &amp;<br>IPv6</h1>
+      <div class="rule"></div>
+      <div class="sub">translation table · IPv6 header · address notation · tunneling</div>
+      <div class="learn"><span class="lk">আজ শিখবো</span>
+        NAT কীভাবে একটা IP address-এ অনেক device চালায়<br>
+        IPv6: কেন এলো, header কেমন, address কীভাবে লেখে<br>
+        IPv4 থেকে IPv6-এ যাওয়া: dual stack, tunneling
+      </div>
+      <div class="course">Computer Networking: A Top-Down Approach · Network Layer slides 27–31, 34–48<br>→ / Space: পরের ধাপ · ←: আগের ধাপ · M: সব slide · R: আবার দেখাও</div>
+    </div>
+    <div class="tl" data-fill></div>
+  </div>
+</section>
+
+<!-- ============ 02 PART 1 ============ -->
+<section id="part-1" class="dark divider" data-background-color="#1a1a1a" data-part="Part 1 · NAT" data-cap="Part 1: Network Address Translation।">
+  <div class="kicker">Part 1</div>
+  <h1>NAT: network address translation</h1>
+  <div class="rule"></div>
+  <ol class="plist"></ol>
+</section>
+
+<!-- ============ 03 ============ -->
+<section id="nat-idea" data-part="Part 1 · NAT" data-cap="NAT: ভেতরের সব device বাইরের কাছে একটাই IP address।">
+  <div class="kicker">Class 20 · NAT</div>
+  <h2>NAT: একটা IP, অনেক device</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="Local network-এর সব device-এর private address — 10.0.0/24 — যা শুধু ভেতরে চলে।"><b>ভেতরে:</b> private address 10.0.0/24</li>
+      <li data-s="2" data-cap="বাইরের দুনিয়ার কাছে পুরো local network একটাই IP address: 138.76.29.7।"><b>বাইরে:</b> একটাই IP 138.76.29.7</li>
+      <li data-s="3" data-cap="বাইরে যাওয়া সব datagram-এর source IP একই (NAT address), কিন্তু source port আলাদা।"><b>বেরোনো datagram:</b> একই IP, আলাদা port</li>
+      <li data-s="4" data-cap="ভেতরের datagram-এ source ও destination দুটোই 10.0.0/24 address — স্বাভাবিকভাবে।"><b>ভেতরে ভেতরে:</b> স্বাভাবিক 10.0.0.x</li>
+    </ul>
+    <div class="dia">
+      <svg viewBox="0 0 600 340">
+        <g data-s="1">
+          <rect x="20" y="40" width="250" height="240" rx="14" class="oB"/><text x="145" y="30" text-anchor="middle" class="mi b tB">local network 10.0.0/24</text>
+          <rect x="40" y="62" width="90" height="34" rx="6" class="o"/><text x="85" y="84" text-anchor="middle" class="mi">10.0.0.1</text>
+          <rect x="40" y="108" width="90" height="34" rx="6" class="o"/><text x="85" y="130" text-anchor="middle" class="mi">10.0.0.2</text>
+          <rect x="40" y="154" width="90" height="34" rx="6" class="o"/><text x="85" y="176" text-anchor="middle" class="mi">10.0.0.3</text>
+          <rect x="40" y="200" width="90" height="34" rx="6" class="o"/><text x="85" y="222" text-anchor="middle" class="mi">10.0.0.4</text>
+          <rect x="180" y="132" width="80" height="50" rx="8" class="dk"/><text x="220" y="154" text-anchor="middle" class="b w">NAT</text><text x="220" y="170" text-anchor="middle" class="mw">10.0.0.1</text>
+          <path class="lg" d="M130,79 L178,150 M130,125 L178,155 M130,171 L178,162 M130,217 L178,170"/>
+        </g>
+        <g data-s="2">
+          <path class="lB" d="M262,157 H370" marker-end="url(#ahB)"/>
+          <rect x="372" y="108" width="208" height="100" rx="14" class="oG"/><text x="476" y="140" text-anchor="middle" class="b">Internet</text><text x="476" y="164" text-anchor="middle" class="mi b tG">138.76.29.7</text><text x="476" y="184" text-anchor="middle" class="m">(NAT-এর WAN address)</text>
+        </g>
+        <g data-s="3"><text x="316" y="140" text-anchor="middle" class="mi tR">src port ≠</text><text x="316" y="196" text-anchor="middle" class="m">same IP</text></g>
+        <g data-s="4"><rect x="40" y="250" width="200" height="22" rx="4" class="cS"/><text x="140" y="266" text-anchor="middle" class="m">S: 10.0.0.1 → D: 10.0.0.3</text></g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 04 ============ -->
+<section id="nat-adv" data-part="Part 1 · NAT" data-cap="NAT-এর সুবিধা কী কী।">
+  <div class="kicker">Class 20 · NAT advantages</div>
+  <h2>NAT-এর সুবিধা</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="ভেতরের device গুলো private address space ব্যবহার করে, যা শুধু local network-এ চলে।"><b>Private space:</b> 10/8 · 172.16/12 · 192.168/16</li>
+      <li data-s="2" data-cap="ISP থেকে শুধু একটা IP address-ই লাগে — সব device-এর জন্য।"><b>১টা IP</b> পুরো network-এর জন্য</li>
+      <li data-s="3" data-cap="ভেতরের host-এর address বদলালে বাইরের কাউকে জানাতে হয় না; ISP বদলালেও ভেতরের address একই থাকে।"><b>নমনীয়তা:</b> ভেতরের address ও ISP আলাদা</li>
+      <li data-s="4" data-cap="নিরাপত্তা: ভেতরের device বাইরে থেকে সরাসরি address করা যায় না, দেখাও যায় না।"><b>নিরাপত্তা:</b> সরাসরি visible নয়</li>
+    </ul>
+    <div class="dia">
+      <div class="cmp">
+        <div class="card" data-s="1"><div class="ch" style="font-size:19px">Private address</div><div class="cs">শুধু local network</div><div class="it">10.0.0.0/8</div><div class="it">172.16.0.0/12</div><div class="it">192.168.0.0/16</div></div>
+        <div class="card" data-s="2"><div class="ch" style="font-size:19px">ISP থেকে</div><div class="cs">public address</div><div class="it"><b>১টা</b> IP যথেষ্ট</div><div class="it" data-s="3">ISP বদলালে ভেতরে বদল নেই</div><div class="it" data-s="4">ভেতরের device hidden</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 05 ============ -->
+<section id="nat-impl" data-part="Part 1 · NAT" data-cap="NAT router তিনটা কাজ করে — outgoing বদলায়, table মনে রাখে, incoming ফেরত বদলায়।">
+  <div class="kicker">Class 20 · NAT implementation</div>
+  <h2>NAT translation table</h2>
+  <div class="cols w">
+    <ul class="bul">
+      <li data-s="1" data-cap="Host 10.0.0.1, port 3345 থেকে server 128.119.40.186, port 80-এ datagram পাঠায়।"><b>১:</b> host পাঠায় — S: 10.0.0.1, 3345</li>
+      <li data-s="2" data-cap="NAT router source-কে বদলায়: (10.0.0.1, 3345) → (138.76.29.7, 5001) এবং table-এ এই জোড়া লিখে রাখে।"><b>২:</b> NAT source বদলায়, table-এ লেখে</li>
+      <li data-s="3" data-cap="Server reply পাঠায় NAT address-এ: D: 138.76.29.7, 5001।"><b>৩:</b> reply আসে — D: 138.76.29.7, 5001</li>
+      <li data-s="4" data-cap="NAT table দেখে destination ফেরত বদলায় (138.76.29.7, 5001) → (10.0.0.1, 3345), host-এর কাছে পাঠায়।"><b>৪:</b> NAT ফেরত বদলায়, host-কে দেয়</li>
+    </ul>
+    <div class="dia">
+      <div class="stack">
+        <table class="tb mono" style="font-size:13.5px">
+          <tr><th>WAN side addr</th><th>LAN side addr</th></tr>
+          <tr data-s="2"><td><b>138.76.29.7, 5001</b></td><td>10.0.0.1, 3345</td></tr>
+        </table>
+        <div class="obox mono" style="font-size:13.5px" data-s="1">① S: 10.0.0.1, 3345 &nbsp;D: 128.119.40.186, 80</div>
+        <div class="obox red mono" style="font-size:13.5px" data-s="2">② S: <b>138.76.29.7, 5001</b> &nbsp;D: 128.119.40.186, 80</div>
+        <div class="obox mono" style="font-size:13.5px" data-s="3">③ S: 128.119.40.186, 80 &nbsp;D: <b>138.76.29.7, 5001</b></div>
+        <div class="obox green mono" style="font-size:13.5px" data-s="4">④ S: 128.119.40.186, 80 &nbsp;D: <b>10.0.0.1, 3345</b></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 06 ============ -->
+<section id="nat-contro" data-part="Part 1 · NAT" data-cap="NAT বিতর্কিত — কিন্তু থেকে যাচ্ছে।">
+  <div class="kicker">Class 20 · NAT controversy</div>
+  <h2>NAT কেন বিতর্কিত</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="Router শুধু layer 3 পর্যন্ত process করার কথা, অথচ NAT port number (layer 4) বদলায়।"><b>Layer লঙ্ঘন:</b> router port-ও ছোঁয়</li>
+      <li data-s="2" data-cap="Address-এর অভাব মেটানোর সঠিক উপায় IPv6 — NAT সাময়িক জোড়াতালি।"><b>সমাধান আসলে:</b> IPv6</li>
+      <li data-s="3" data-cap="End-to-end argument ভাঙে — network-layer device port number নিয়ে ঘাঁটাঘাঁটি করে।"><b>End-to-end argument</b> ভাঙে</li>
+      <li data-s="4" data-cap="NAT traversal সমস্যা: NAT-এর পেছনের server-এ বাইরের client কীভাবে connect করবে?"><b>NAT traversal:</b> ভেতরের server-এ connect?</li>
+      <li data-s="5" data-cap="তবু NAT থেকে যাচ্ছে — home, institution আর 4G/5G cellular network-এ ব্যাপক ব্যবহার।"><b>তবু:</b> home, institution, 4G/5G-তে চলছে</li>
+    </ul>
+    <div class="dia">
+      <div class="stack">
+        <div class="obox red" data-s="1"><b>Layer 3 router</b> ⇒ port # (layer 4) বদলাচ্ছে</div>
+        <div class="obox" data-s="3"><b>End-to-end:</b> host ↔ host সরাসরি — মাঝে কেউ header বদলাবে না</div>
+        <div class="obox red" data-s="4"><b>?</b> বাইরের client &nbsp;→&nbsp; NAT &nbsp;→&nbsp; ভেতরের server (table-এ entry নেই)</div>
+        <div class="obox green" data-s="5"><b>NAT is here to stay</b> — IPv6 পুরো আসা পর্যন্ত</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 07 ============ -->
+<section id="ex5" data-part="Part 1 · NAT" data-cap="Exercise 5: host 10.0.0.2, source port 5500, server 128.119.40.186:80।">
+  <div class="kicker">Study guide · Exercise 5</div>
+  <h2>Exercise 5: NAT table পূরণ</h2>
+  <div class="cols w">
+    <ul class="bul">
+      <li data-s="1" data-cap="Host 10.0.0.2 source port 5500 দিয়ে web server 128.119.40.186, port 80-এ connection শুরু করে। NAT-এর WAN address 138.76.29.7।"><b>দেওয়া:</b> 10.0.0.2:5500 → 128.119.40.186:80</li>
+      <li data-s="2" data-cap="(a) NAT নতুন একটা unused port বসায় — ধরি 5001। Table-এ জোড়া: (138.76.29.7, 5001) ↔ (10.0.0.2, 5500)।"><b>(a)</b> table-এ নতুন entry</li>
+      <li data-s="3" data-cap="(b) WAN side-এ datagram: বেরোনোর সময় source (138.76.29.7, 5001), destination (128.119.40.186, 80)।"><b>(b)</b> WAN-এ বেরোনো datagram</li>
+      <li data-s="4" data-cap="আর server-এর reply WAN side-এ ঢুকলে: source (128.119.40.186, 80), destination (138.76.29.7, 5001)।"><b>reply</b> WAN-এ ঢোকা datagram</li>
+    </ul>
+    <div class="dia">
+      <table class="tb mono" style="font-size:14px">
+        <tr><th>WAN side</th><th>LAN side</th></tr>
+        <tr data-s="2"><td><b>138.76.29.7, 5001</b></td><td><b>10.0.0.2, 5500</b></td></tr>
+      </table>
+      <div class="gr h" style="margin-top:18px" data-s="3"><div>datagram (WAN side)</div><div>source → destination</div></div>
+      <div class="gr" data-s="3"><div>NAT থেকে বেরোয়</div><div class="mono" style="font-size:13px">138.76.29.7:<b>5001</b> → 128.119.40.186:80</div></div>
+      <div class="gr grn" data-s="4"><div>server-এর reply</div><div class="mono" style="font-size:13px">128.119.40.186:80 → 138.76.29.7:<b>5001</b></div></div>
+    </div>
+  </div>
+  <div class="note">আমার করা সমাধান — figure না দেখে; port 5001 যেকোনো unused port হতে পারে। verify করে নিও।</div>
+</section>
+
+<!-- ============ 08 PART 2 ============ -->
+<section id="part-2" class="dark divider" data-background-color="#1a1a1a" data-part="Part 2 · IPv6" data-cap="Part 2: IPv6।">
+  <div class="kicker">Part 2</div>
+  <h1>IPv6</h1>
+  <div class="rule"></div>
+  <ol class="plist"></ol>
+</section>
+
+<!-- ============ 09 ============ -->
+<section id="ipv6-why" data-part="Part 2 · IPv6" data-cap="IPv4-এর তিনটা বড় সীমাবদ্ধতা — তাই IPv6।">
+  <div class="kicker">Class 20 · IPv6 motivation</div>
+  <h2>কেন IPv6</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="IPv4 address প্রায় শেষ — 32-bit space পুরোপুরি বণ্টন হয়ে গেছে।"><b>Address depletion:</b> ফুরিয়েছে</li>
+      <li data-s="2" data-cap="Private addressing আর NAT-এ end-to-end connectivity হারিয়েছে।"><b>End-to-end</b> connectivity নেই</li>
+      <li data-s="3" data-cap="NAT সাময়িক সমাধান ছিল; header বদলে latency আর troubleshooting সমস্যা বাড়ায়।"><b>Complexity:</b> NAT-এর side effect</li>
+      <li data-s="4" data-cap="IPv6-এর সমাধান: 128-bit address, আর 40-byte fixed header — router-এর প্রক্রিয়াকরণ দ্রুত।"><b>IPv6:</b> 128-bit, fixed 40-byte header</li>
+      <li data-s="5" data-cap="আরেক উদ্দেশ্য: 'flow'-এর আলাদা network-layer ব্যবহার সম্ভব করা।"><b>বাড়তি:</b> flow-ভিত্তিক treatment</li>
+    </ul>
+    <div class="dia">
+      <div class="stack">
+        <div class="statrow" data-s="4">
+          <div class="stat"><div class="n r">2³²</div><div class="t">IPv4 ≈ 4.3 বিলিয়ন</div></div>
+          <div class="stat"><div class="n g">2¹²⁸</div><div class="t">IPv6 ≈ 3.4 × 10³⁸</div></div>
+          <div class="stat"><div class="n b">40 B</div><div class="t">fixed header</div></div>
+        </div>
+        <div class="obox red" data-s="1"><b>1</b> · address depletion</div>
+        <div class="obox red" data-s="2"><b>2</b> · lack of end-to-end connectivity</div>
+        <div class="obox red" data-s="3"><b>3</b> · increased network complexity</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 10 ============ -->
+<section id="ipv6-format" data-part="Part 2 · IPv6" data-cap="IPv6 datagram format — fixed 40 byte header।">
+  <div class="kicker">Class 20 · IPv6 datagram format</div>
+  <h2>IPv6 datagram format</h2>
+  <div class="cols w">
+    <ul class="bul">
+      <li data-s="1" data-cap="Version (4 bit = 0110), priority (traffic class), 20-bit flow label — একই flow-র datagram চেনায়।"><b>ver · priority · flow label</b></li>
+      <li data-s="2" data-cap="Payload length, next header (upper-layer protocol: TCP, UDP, ICMP…), hop limit (TTL-এর বদলে)।"><b>payload len · next hdr · hop limit</b></li>
+      <li data-s="3" data-cap="128-bit source ও destination address।"><b>Source ও destination</b> — 128 bit</li>
+      <li data-s="4" data-cap="IPv4-এর তুলনায় নেই: checksum (router দ্রুত করতে), fragmentation/reassembly, আর options (next-header protocol হিসেবে)।"><b>নেই:</b> checksum · fragmentation · options</li>
+    </ul>
+    <div class="dia">
+      <svg viewBox="0 0 600 340">
+        <g class="m"><text x="40" y="14">0</text><text x="560" y="14" text-anchor="end">32 bits</text></g>
+        <g data-s="1">
+          <rect x="40" y="20" width="65" height="40" class="oB"/><text x="72" y="45" text-anchor="middle" class="m b">ver</text>
+          <rect x="105" y="20" width="110" height="40" class="oB"/><text x="160" y="45" text-anchor="middle" class="m b">priority</text>
+          <rect x="215" y="20" width="345" height="40" class="oB"/><text x="387" y="45" text-anchor="middle" class="m b">flow label (20 bit)</text>
+        </g>
+        <g data-s="2">
+          <rect x="40" y="60" width="260" height="40" class="oG"/><text x="170" y="85" text-anchor="middle" class="m b">payload length (16)</text>
+          <rect x="300" y="60" width="130" height="40" class="oG"/><text x="365" y="85" text-anchor="middle" class="m b">next header</text>
+          <rect x="430" y="60" width="130" height="40" class="oG"/><text x="495" y="85" text-anchor="middle" class="m b">hop limit</text>
+        </g>
+        <g data-s="3">
+          <rect x="40" y="100" width="520" height="70" class="o"/><text x="300" y="130" text-anchor="middle" class="m b">source address</text><text x="300" y="150" text-anchor="middle" class="m">(128 bits)</text>
+          <rect x="40" y="170" width="520" height="70" class="o"/><text x="300" y="200" text-anchor="middle" class="m b">destination address</text><text x="300" y="220" text-anchor="middle" class="m">(128 bits)</text>
+          <rect x="40" y="240" width="520" height="40" class="og"/><text x="300" y="265" text-anchor="middle" class="m b">payload (data)</text>
+        </g>
+        <g data-s="4"><rect x="40" y="296" width="520" height="34" rx="8" class="oR"/><text x="300" y="318" text-anchor="middle" class="mi b tR">✕ checksum · ✕ fragmentation/reassembly · ✕ options</text></g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 11 ============ -->
+<section id="ipv6-fields" data-part="Part 2 · IPv6" data-cap="IPv6 header-এর fields — IPv4-এর সাথে তুলনা।">
+  <div class="kicker">Class 20 · IPv6 packet header</div>
+  <h2>IPv6 header-এর fields</h2>
+  <div class="cols full">
+    <div class="dia">
+      <table class="tb" style="font-size:15px">
+        <tr><th>field</th><th>কাজ</th><th>IPv4-এ কী ছিল</th></tr>
+        <tr data-s="1"><td><b>Version</b> (4 bit = 0110)</td><td>এটা IPv6 packet</td><td>version = 4</td></tr>
+        <tr data-s="1"><td><b>Traffic class</b></td><td>QoS — DiffServ DS field-এর সমতুল্য</td><td>type of service</td></tr>
+        <tr data-s="2"><td><b>Flow label</b> (20 bit)</td><td>একই label-এর packet একই ভাবে handle হয়</td><td>—</td></tr>
+        <tr data-s="2"><td><b>Payload length</b> (16 bit)</td><td>data অংশের দৈর্ঘ্য</td><td>total length</td></tr>
+        <tr data-s="3"><td><b>Next header</b></td><td>পরের protocol: ICMP, TCP, UDP…</td><td>upper-layer protocol</td></tr>
+        <tr data-s="3"><td><b>Hop limit</b></td><td>layer-3 hop গণনা</td><td>TTL</td></tr>
+        <tr data-s="4"><td><b>Source / Destination</b></td><td>128-bit address</td><td>32-bit address</td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 12 ============ -->
+<section id="ipv6-addr" data-part="Part 2 · IPv6" data-cap="IPv6 address 128 bit, hexadecimal; লেখা ছোট করার দুটো rule।">
+  <div class="kicker">Class 20 · IPv6 address representation</div>
+  <h2>IPv6 address লেখার নিয়ম</h2>
+  <div class="cols w">
+    <ul class="bul">
+      <li data-s="1" data-cap="Preferred format x:x:x:x:x:x:x:x — আটটা hextet (16 bit = 4 hex digit), case-insensitive।"><b>Format:</b> আটটা hextet, hex-এ</li>
+      <li data-s="2" data-cap="Rule 1: প্রতি hextet-এর শুরুর 0 বাদ দাও। শেষের 0 না — তাহলে অর্থ বদলে যাবে।"><b>Rule 1:</b> leading zero বাদ</li>
+      <li data-s="3" data-cap="Rule 2: পরপর এক বা একাধিক সব-শূন্য hextet-কে :: দিয়ে বদলাও — কিন্তু শুধু একবার।"><b>Rule 2:</b> :: — শুধু একবার</li>
+      <li data-s="4" data-cap="উদাহরণ: 2001:0db8:0000:1111:0000:0000:0000:0200 → 2001:db8:0:1111::200।"><b>ফল:</b> 2001:db8:0:1111::200</li>
+    </ul>
+    <div class="dia">
+      <div class="stack">
+        <div class="eq" data-s="1"><span class="k">preferred </span>2001:0db8:0000:1111:0000:0000:0000:0200</div>
+        <div class="eq" data-s="2"><span class="k">rule 1    </span>2001:<span class="v">db8</span>:<span class="v">0</span>:1111:<span class="v">0</span>:<span class="v">0</span>:<span class="v">0</span>:<span class="v">200</span></div>
+        <div class="eq" data-s="3"><span class="k">rule 2    </span>2001:db8:0:1111<span class="v">::</span>200</div>
+        <div class="obox green" data-s="4"><b>ভুল:</b> 2001::db8::200 — দুবার :: দিলে কয়টা 0 বসবে বোঝা যায় না।</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 13 ============ -->
+<section id="transition" data-part="Part 2 · IPv6" data-cap="IPv4 থেকে IPv6-এ যাওয়ার তিন কৌশল।">
+  <div class="kicker">Class 20 · IPv4 → IPv6 transition</div>
+  <h2>IPv4 ও IPv6 একসাথে চলা</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="সব router একসাথে upgrade করা অসম্ভব — কোনো 'flag day' নেই। তাই দুই protocol বহু বছর পাশাপাশি চলবে।"><b>সমস্যা:</b> সবাই একসাথে বদলাবে না</li>
+      <li data-s="2" data-cap="Dual stack: device একসাথে IPv4 ও IPv6 দুটো stack চালায়।"><b>Dual stack:</b> দুটো stack একসাথে</li>
+      <li data-s="3" data-cap="Tunneling: IPv6 datagram-কে IPv4 datagram-এর payload করে IPv4 router-দের মধ্য দিয়ে পাঠানো — packet within a packet।"><b>Tunneling:</b> IPv6 ⊂ IPv4 payload</li>
+      <li data-s="4" data-cap="Translation (NAT64): IPv6 device-কে IPv4 device-এর সাথে কথা বলতে দেয়, NAT-এর মতো অনুবাদ করে।"><b>Translation:</b> NAT64</li>
+    </ul>
+    <div class="dia">
+      <div class="stack">
+        <div class="obox red" data-s="1"><b>No flag days</b> — mixed IPv4/IPv6 router নিয়েই network চলতে হবে</div>
+        <div class="obox blue" data-s="2"><b>Dual stack</b><br><span class="mono" style="font-size:13px">device: IPv4 stack + IPv6 stack</span></div>
+        <div class="obox green" data-s="3"><b>Tunneling</b><br><span class="mono" style="font-size:13px">[ IPv4 header | IPv6 header | payload ]</span></div>
+        <div class="obox" data-s="4"><b>NAT64</b> — IPv6 host ⇄ IPv4 host (অনুবাদক মাঝখানে)</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 14 ============ -->
+<section id="tunneling" data-part="Part 2 · IPv6" data-cap="Tunneling-এ B থেকে E পর্যন্ত IPv6 datagram IPv4-এর ভেতরে।">
+  <div class="kicker">Class 20 · Tunneling and encapsulation</div>
+  <h2>Tunneling: A থেকে F</h2>
+  <div class="cols w">
+    <ul class="bul">
+      <li data-s="1" data-cap="Logical view: A, B, E, F চারটা IPv6 router/host — মাঝে IPv4 tunnel।"><b>Logical:</b> IPv6 — tunnel — IPv6</li>
+      <li data-s="2" data-cap="A থেকে B: স্বাভাবিক IPv6 datagram — src: A, dest: F।"><b>A → B:</b> সাধারণ IPv6</li>
+      <li data-s="3" data-cap="B-তে IPv6 datagram IPv4 datagram-এর payload হয়। নতুন IPv4 header: src B, dest E। মাঝের IPv4 router শুধু এই header দেখে।"><b>B → E:</b> IPv6 ভেতরে IPv4 (src B, dest E)</li>
+      <li data-s="4" data-cap="E-তে IPv4 header খুলে ফেলা হয়, IPv6 datagram F-এর কাছে যায়। লক্ষ্য করো: ভেতরের src A, dest F অপরিবর্তিত।"><b>E → F:</b> আবার সাধারণ IPv6</li>
+    </ul>
+    <div class="dia">
+      <svg viewBox="0 0 640 330">
+        <g data-s="1">
+          <rect x="10" y="50" width="56" height="40" rx="6" class="oG"/><text x="38" y="75" text-anchor="middle" class="b">A</text>
+          <rect x="100" y="50" width="56" height="40" rx="6" class="oG"/><text x="128" y="75" text-anchor="middle" class="b">B</text>
+          <rect x="250" y="50" width="56" height="40" rx="6" class="o"/><text x="278" y="75" text-anchor="middle" class="b">C</text>
+          <rect x="340" y="50" width="56" height="40" rx="6" class="o"/><text x="368" y="75" text-anchor="middle" class="b">D</text>
+          <rect x="484" y="50" width="56" height="40" rx="6" class="oG"/><text x="512" y="75" text-anchor="middle" class="b">E</text>
+          <rect x="574" y="50" width="56" height="40" rx="6" class="oG"/><text x="602" y="75" text-anchor="middle" class="b">F</text>
+          <path class="ln" d="M66,70 H100 M156,70 H250 M306,70 H340 M396,70 H484 M540,70 H574"/>
+          <text x="128" y="106" text-anchor="middle" class="m">IPv6/v4</text><text x="512" y="106" text-anchor="middle" class="m">IPv6/v4</text><text x="323" y="106" text-anchor="middle" class="m">IPv4 · IPv4</text>
+          <path class="lR dash" d="M128,36 H512" /><text x="320" y="30" text-anchor="middle" class="mi tR">IPv4 tunnel</text>
+        </g>
+        <g data-s="2"><rect x="10" y="150" width="140" height="64" rx="6" class="oG"/><text x="80" y="170" text-anchor="middle" class="m b">A → B (IPv6)</text><text x="80" y="188" text-anchor="middle" class="m">src: A · dest: F</text><text x="80" y="204" text-anchor="middle" class="m">flow: X · data</text></g>
+        <g data-s="3"><rect x="180" y="150" width="280" height="100" rx="6" class="oB"/><text x="320" y="170" text-anchor="middle" class="m b">B → C → D → E (IPv4 header)</text><text x="320" y="188" text-anchor="middle" class="m">src: B · dest: E</text>
+          <rect x="200" y="196" width="240" height="44" rx="4" class="oG"/><text x="320" y="214" text-anchor="middle" class="m b">IPv6 inside IPv4</text><text x="320" y="230" text-anchor="middle" class="m">src: A · dest: F · data</text></g>
+        <g data-s="4"><rect x="490" y="150" width="140" height="64" rx="6" class="oG"/><text x="560" y="170" text-anchor="middle" class="m b">E → F (IPv6)</text><text x="560" y="188" text-anchor="middle" class="m">src: A · dest: F</text><text x="560" y="204" text-anchor="middle" class="m">flow: X · data</text></g>
+        <g data-s="4"><text x="320" y="292" text-anchor="middle" class="mi tR">tunnel-এর ভেতরেও ভেতরের IPv6 header অপরিবর্তিত</text></g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 15 ============ -->
+<section id="adoption" data-part="Part 2 · IPv6" data-cap="IPv6 গ্রহণ ধীর — 25 বছর পরেও।">
+  <div class="kicker">Class 20 · IPv6 adoption</div>
+  <h2>IPv6 adoption</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="Google-এর হিসাবে প্রায় 30% client IPv6-এ service ব্যবহার করে।"><b>Google:</b> ≈ 30% client IPv6-এ</li>
+      <li data-s="2" data-cap="NIST: US সরকারি domain-এর এক-তৃতীয়াংশ IPv6-সক্ষম।"><b>NIST:</b> ১/৩ US gov. domain</li>
+      <li data-s="3" data-cap="Deployment-এ অনেক সময় লাগছে — 25 বছর ধরে চলছে, এখনও শেষ হয়নি।"><b>সময়:</b> 25 বছর এবং চলছে</li>
+      <li data-s="4" data-cap="তুলনা: এই 25 বছরে application-level পরিবর্তন — WWW, social media, streaming, gaming। কেন এত ধীর? network layer সবকিছুর নিচে, বদলানো কঠিন।"><b>কেন ধীর?</b> network layer সবকিছুর নিচে</li>
+    </ul>
+    <div class="dia">
+      <div class="statrow">
+        <div class="stat" data-s="1"><div class="n b">≈30%</div><div class="t">Google clients</div></div>
+        <div class="stat" data-s="2"><div class="n g">1/3</div><div class="t">US gov. domains</div></div>
+        <div class="stat" data-s="3"><div class="n r">25+</div><div class="t">বছর চলছে</div></div>
+      </div>
+      <div class="obox" style="margin-top:16px" data-s="4">এই সময়ে application-level: <b>WWW → social media → streaming → gaming → telepresence</b></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 16 PART 3 ============ -->
+<section id="part-3" class="dark divider" data-background-color="#1a1a1a" data-part="Part 3 · Practice" data-cap="Part 3: Knowledge Test #2-এর NAT প্রশ্ন ও IPv6 practice।">
+  <div class="kicker">Part 3</div>
+  <h1>Practice</h1>
+  <div class="rule"></div>
+  <ol class="plist"></ol>
+</section>
+
+<!-- ============ 17 ============ -->
+<section id="practice" data-part="Part 3 · Practice" data-cap="Study guide Q5 ও নিজের practice — আগে ভাবো, তারপর Show answer।">
+  <div class="kicker">Study guide · Knowledge Test #2 · IPv6 practice</div>
+  <h2>Practice questions</h2>
+  <div class="qa">
+    <div class="q" data-s="1" data-cap="KT#2 Q5: NAT কেন, সুবিধা-অসুবিধা।">
+      <div class="qn">KT#2 · Q5</div>
+      <div class="qt">NAT কেন ব্যবহার হয়? সুবিধা ও অসুবিধা কী?</div>
+      <button>Show answer</button>
+      <div class="ans"><div><ul>
+        <li><b>কেন:</b> IPv4 address-এর অভাব — একটা public IP দিয়ে পুরো private network।</li>
+        <li><b>সুবিধা:</b> একটা IP লাগে; ভেতরের address ও ISP স্বাধীনভাবে বদলায়; ভেতরের device বাইরে থেকে সরাসরি দেখা যায় না।</li>
+        <li><b>অসুবিধা:</b> router port ছোঁয় (layer লঙ্ঘন); end-to-end argument ভাঙে; NAT traversal সমস্যা।</li>
+      </ul></div></div>
+    </div>
+    <div class="q" data-s="2" data-cap="KT#2 Q5: static ও dynamic NAT।">
+      <div class="qn">KT#2 · Q5 (ii)</div>
+      <div class="qt">Static NAT ও Dynamic NAT উদাহরণসহ বোঝাও।</div>
+      <button>Show answer</button>
+      <div class="ans"><div><ul>
+        <li><b>Static NAT:</b> একটা private address ⇄ একটা নির্দিষ্ট public address (এক-এক mapping), যেমন 10.0.0.5 ⇄ 203.0.113.5 — server বাইরে প্রকাশ করতে।</li>
+        <li><b>Dynamic NAT:</b> public address-এর একটা pool থেকে দরকার মতো একটা বেছে দেওয়া, connection শেষে ফেরত।</li>
+        <li>(PAT/overload: একটা public IP + আলাদা port — এই class-এর slide-এর NAT।)</li>
+        <li><i>বই/সাধারণ জ্ঞান থেকে — ফাইলে নেই; উদাহরণ আমার তৈরি।</i></li>
+      </ul></div></div>
+    </div>
+    <div class="q" data-s="3" data-cap="IPv6 address compress করো।">
+      <div class="qn">Practice A</div>
+      <div class="qt">2001:0db8:0000:0000:0000:ff00:0042:8329 ছোট করে লেখো।</div>
+      <button>Show answer</button>
+      <div class="ans"><div><ul>
+        <li>Rule 1: 2001:db8:0:0:0:ff00:42:8329 · Rule 2: <b>2001:db8::ff00:42:8329</b>। <i>(আমার করা সমাধান)</i></li>
+      </ul></div></div>
+    </div>
+    <div class="q" data-s="4" data-cap="IPv6 address expand করো।">
+      <div class="qn">Practice B</div>
+      <div class="qt">fe80::202:b3ff:fe1e:8329 পুরো আকারে লেখো।</div>
+      <button>Show answer</button>
+      <div class="ans"><div><ul>
+        <li>আছে 5টা hextet, তাই :: = 3টা শূন্য hextet।</li>
+        <li><b>fe80:0000:0000:0000:0202:b3ff:fe1e:8329</b> <i>(আমার করা সমাধান)</i></li>
+      </ul></div></div>
+    </div>
+    <div class="q" data-s="5" data-cap="IPv6-তে কী কী নেই আর কেন।">
+      <div class="qn">Concept check</div>
+      <div class="qt">IPv6 header-এ IPv4-এর কোন কোন জিনিস নেই, আর কেন?</div>
+      <button>Show answer</button>
+      <div class="ans"><div><ul>
+        <li><b>Checksum</b> নেই — router-এর প্রক্রিয়াকরণ দ্রুত করতে।</li>
+        <li><b>Fragmentation/reassembly</b> নেই এবং <b>options</b> নেই (next-header protocol হিসেবে)।</li>
+      </ul></div></div>
+    </div>
+  </div>
+</section>
+
+</div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+<script src="../../shared/course.js"></script>
+<script src="../../shared/diagrams.js"></script>
+<script src="../../shared/deck.js"></script>
+<script>Deck.start({ cls: 20 });</script>
+</body>
+</html>

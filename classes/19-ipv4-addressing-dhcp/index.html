@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Class 19 — IPv4 addressing, CIDR, subnetting & DHCP</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css">
+<link rel="stylesheet" href="../../shared/theme.css">
+</head>
+<body>
+<div class="reveal"><div class="slides">
+
+<!-- ============ 01 TITLE ============ -->
+<section id="title" class="dark" data-background-color="#1a1a1a" data-cap="Class 19 শুরু — → বা Space চাপো পরের ধাপের জন্য।">
+  <div class="tgrid">
+    <div>
+      <div class="kicker">CSE 323 · Chapter 4 · Class 19</div>
+      <h1>IPv4 addressing<br>&amp; DHCP</h1>
+      <div class="rule"></div>
+      <div class="sub">interface · subnet · mask · CIDR · subnetting · DHCP</div>
+      <div class="learn"><span class="lk">আজ শিখবো</span>
+        IP address, interface আর subnet কী<br>
+        CIDR ও subnetting — হাতে-কলমে worked example<br>
+        DHCP: host কীভাবে IP address পায়
+      </div>
+      <div class="course">Computer Networking: A Top-Down Approach · Network Layer slides 14–26 (+ CIDR/subnetting: বই)<br>→ / Space: পরের ধাপ · ←: আগের ধাপ · M: সব slide · R: আবার দেখাও</div>
+    </div>
+    <div class="tl" data-fill></div>
+  </div>
+</section>
+
+<!-- ============ 02 PART 1 ============ -->
+<section id="part-1" class="dark divider" data-background-color="#1a1a1a" data-part="Part 1 · IP addressing" data-cap="Part 1: IP address, interface আর subnet।">
+  <div class="kicker">Part 1</div>
+  <h1>IP addressing</h1>
+  <div class="rule"></div>
+  <ol class="plist"></ol>
+</section>
+
+<!-- ============ 03 ============ -->
+<section id="ip-address" data-part="Part 1 · IP addressing" data-cap="IP address হলো প্রতিটা interface-এর 32-bit পরিচয়।">
+  <div class="kicker">Class 19 · IP address &amp; interface</div>
+  <h2>IP address ও interface</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="IP address: 32-bit identifier, যা host বা router-এর প্রতিটা interface-এর সাথে যুক্ত।"><b>IP address:</b> 32-bit, প্রতি interface-এর</li>
+      <li data-s="2" data-cap="Interface হলো host/router আর physical link-এর সংযোগ বিন্দু।"><b>Interface:</b> host/router ↔ link</li>
+      <li data-s="3" data-cap="Router-এর সাধারণত একাধিক interface; host-এর এক বা দুটো (wired Ethernet, wireless 802.11)।"><b>Router:</b> অনেক interface · <b>host:</b> এক-দুই</li>
+      <li data-s="4" data-cap="Dotted-decimal: 32 bit-কে 8 bit করে চার ভাগ করে দশমিকে লেখা। 223.1.1.1 = 11011111 00000001 00000001 00000001।"><b>Dotted-decimal:</b> 223.1.1.1</li>
+    </ul>
+    <div class="dia">
+      <svg viewBox="0 0 600 340">
+        <g data-s="4">
+          <rect x="20" y="200" width="130" height="50" rx="6" class="oB"/><text x="85" y="232" text-anchor="middle" class="mi b big">223</text>
+          <rect x="160" y="200" width="130" height="50" rx="6" class="oB"/><text x="225" y="232" text-anchor="middle" class="mi b big">1</text>
+          <rect x="300" y="200" width="130" height="50" rx="6" class="oB"/><text x="365" y="232" text-anchor="middle" class="mi b big">1</text>
+          <rect x="440" y="200" width="130" height="50" rx="6" class="oB"/><text x="505" y="232" text-anchor="middle" class="mi b big">1</text>
+          <text x="85" y="274" text-anchor="middle" class="mi">11011111</text><text x="225" y="274" text-anchor="middle" class="mi">00000001</text><text x="365" y="274" text-anchor="middle" class="mi">00000001</text><text x="505" y="274" text-anchor="middle" class="mi">00000001</text>
+          <text x="300" y="308" text-anchor="middle" class="m">৪টা × 8 bit = 32 bit</text>
+        </g>
+        <g data-s="1"><rect x="190" y="20" width="220" height="40" rx="8" class="dk"/><text x="300" y="46" text-anchor="middle" class="b w">IP address 32 bit</text></g>
+        <g data-s="2">
+          <rect x="230" y="90" width="140" height="70" rx="10" class="o"/><text x="300" y="130" text-anchor="middle" class="b">router</text>
+          <path class="ln" d="M230,115 H120" /><circle cx="230" cy="115" r="5" fill="#b4533f"/><text x="120" y="108" class="mi">223.1.1.4</text>
+          <path class="ln" d="M370,105 H480"/><circle cx="370" cy="105" r="5" fill="#b4533f"/><text x="480" y="98" text-anchor="end" class="mi">223.1.2.9</text>
+          <path class="ln" d="M370,140 H480"/><circle cx="370" cy="140" r="5" fill="#b4533f"/><text x="480" y="160" text-anchor="end" class="mi">223.1.3.1</text>
+        </g>
+        <g data-s="3"><text x="300" y="182" text-anchor="middle" class="mi tR">router: তিনটা interface = তিনটা IP address</text></g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 04 ============ -->
+<section id="subnets" data-part="Part 1 · IP addressing" data-cap="Subnet: যে interface গুলো router পার না হয়েই একে অপরের কাছে পৌঁছাতে পারে।">
+  <div class="kicker">Class 19 · Subnets</div>
+  <h2>Subnet কী</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="Subnet = যেসব device-এর interface মাঝখানে কোনো router ছাড়াই physically একে অপরের কাছে পৌঁছাতে পারে।"><b>Subnet:</b> router ছাড়া পৌঁছানো যায়</li>
+      <li data-s="2" data-cap="IP address-এর কাঠামো: subnet part (high-order bit, একই subnet-এ একই) আর host part (বাকি low-order bit)।"><b>কাঠামো:</b> subnet part + host part</li>
+      <li data-s="3" data-cap="Recipe: প্রতিটা interface কে host/router থেকে আলাদা করলে বিচ্ছিন্ন 'দ্বীপ' পাওয়া যায় — প্রতিটা দ্বীপ এক subnet।"><b>Recipe:</b> interface খুলে দ্বীপ বের করো</li>
+      <li data-s="4" data-cap="এখানে তিনটা subnet: 223.1.1.0/24, 223.1.2.0/24, 223.1.3.0/24 — /24 মানে উপরের 24 bit subnet part।"><b>উদাহরণ:</b> তিনটা subnet, প্রত্যেকটা /24</li>
+    </ul>
+    <div class="dia">
+      <svg viewBox="0 0 600 340">
+        <g data-s="1">
+          <ellipse cx="120" cy="90" rx="105" ry="62" class="oB"/>
+          <text x="120" y="60" text-anchor="middle" class="m">223.1.1.1</text><text x="62" y="102" text-anchor="middle" class="m">223.1.1.2</text><text x="178" y="102" text-anchor="middle" class="m">223.1.1.3</text>
+        </g>
+        <g data-s="3">
+          <ellipse cx="480" cy="90" rx="105" ry="62" class="oG"/>
+          <text x="480" y="60" text-anchor="middle" class="m">223.1.2.1</text><text x="425" y="102" text-anchor="middle" class="m">223.1.2.2</text><text x="540" y="102" text-anchor="middle" class="m">223.1.2.9</text>
+          <ellipse cx="300" cy="270" rx="105" ry="55" class="oR"/>
+          <text x="300" y="258" text-anchor="middle" class="m">223.1.3.27</text><text x="245" y="292" text-anchor="middle" class="m">223.1.3.1</text><text x="355" y="292" text-anchor="middle" class="m">223.1.3.2</text>
+        </g>
+        <g data-s="1">
+          <rect x="250" y="130" width="100" height="44" rx="8" class="dk"/><text x="300" y="158" text-anchor="middle" class="b w">router</text>
+          <path class="ln" d="M215,95 L250,145"/><text x="225" y="140" class="m">.4</text>
+        </g>
+        <g data-s="3"><path class="ln" d="M350,145 L385,95"/><path class="ln" d="M300,174 V215"/></g>
+        <text x="120" y="170" text-anchor="middle" class="mi b tB" data-s="4">223.1.1.0/24</text>
+        <text x="480" y="170" text-anchor="middle" class="mi b tG" data-s="4">223.1.2.0/24</text>
+        <text x="300" y="215" text-anchor="middle" class="mi b tR" data-s="4" dx="85">223.1.3.0/24</text>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 05 ============ -->
+<section id="cidr" data-part="Part 1 · IP addressing" data-cap="CIDR: subnet part যেকোনো দৈর্ঘ্যের হতে পারে — a.b.c.d/x।">
+  <div class="nosrc">ফাইলে নেই · বই থেকে</div>
+  <div class="kicker">Class 19 · CIDR</div>
+  <h2>CIDR ও subnet mask</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="আগে address class (A, B, C) ছিল — subnet part শুধু 8, 16 বা 24 bit; এতে address নষ্ট হতো।"><b>আগে:</b> class A/B/C — নির্দিষ্ট দৈর্ঘ্য</li>
+      <li data-s="2" data-cap="CIDR (Classless InterDomain Routing): subnet part যেকোনো দৈর্ঘ্যের হতে পারে। লেখা হয় a.b.c.d/x, x = subnet part-এর bit সংখ্যা।"><b>CIDR:</b> a.b.c.d/<b>x</b>, x যেকোনো</li>
+      <li data-s="3" data-cap="Subnet mask: প্রথম x bit 1, বাকিগুলো 0। /24 ⇒ 255.255.255.0; /20 ⇒ 255.255.240.0।"><b>Mask:</b> x টা 1, বাকি 0</li>
+      <li data-s="4" data-cap="Host part = 32 − x bit। তাই subnet-এ 2^(32−x) address; network address ও broadcast বাদ দিলে 2^(32−x) − 2 host।"><b>Host:</b> 2^(32−x) − 2</li>
+    </ul>
+    <div class="dia">
+      <div class="stack">
+        <div class="obox" data-s="2"><span class="mono" style="font-size:16px">200.23.16.0<b class="tR">/23</b></span><br>
+          <span class="mono" style="font-size:14px">11001000 00010111 0001000<span class="tR">0</span> 00000000</span></div>
+        <div class="obox blue" data-s="3"><span class="mono" style="font-size:14px">subnet part (23 bit) | host part (9 bit)</span><br>
+          <span class="mono" style="font-size:14px">mask: 11111111 11111111 1111111<b>0</b> 00000000 = <b>255.255.254.0</b></span></div>
+        <div class="statrow" data-s="4">
+          <div class="stat"><div class="n b">23</div><div class="t">subnet bit</div></div>
+          <div class="stat"><div class="n r">9</div><div class="t">host bit</div></div>
+          <div class="stat"><div class="n g">510</div><div class="t">usable host (2⁹ − 2)</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 06 PART 2 ============ -->
+<section id="part-2" class="dark divider" data-background-color="#1a1a1a" data-part="Part 2 · Subnetting" data-cap="Part 2: subnetting — worked examples।">
+  <div class="kicker">Part 2</div>
+  <h1>Subnetting — worked examples</h1>
+  <div class="rule"></div>
+  <ol class="plist"></ol>
+</section>
+
+<!-- ============ 07 ============ -->
+<section id="subnet-find" data-part="Part 2 · Subnetting" data-cap="এক address থেকে network address, broadcast ও host range বের করা।">
+  <div class="nosrc">ফাইলে নেই · বই থেকে</div>
+  <div class="kicker">Class 19 · Worked example 1</div>
+  <h2>172.16.45.200/20 কোন subnet-এ?</h2>
+  <div class="cols w">
+    <ul class="bul">
+      <li data-s="1" data-cap="/20 মানে প্রথম 20 bit subnet part — অর্থাৎ প্রথম দুই octet পুরো আর তৃতীয় octet-এর উপরের 4 bit।"><b>Mask:</b> /20 = 255.255.240.0</li>
+      <li data-s="2" data-cap="তৃতীয় octet 45 = 0010 1101। উপরের 4 bit রাখো, নিচের 4 bit শূন্য: 0010 0000 = 32।"><b>Network:</b> 45 → 32</li>
+      <li data-s="3" data-cap="Network address = 172.16.32.0। Host part-এর সব bit 1 করলে broadcast = 172.16.47.255।"><b>Broadcast:</b> 172.16.47.255</li>
+      <li data-s="4" data-cap="Host range 172.16.32.1 থেকে 172.16.47.254। মোট host 2^12 − 2 = 4094।"><b>Host:</b> .32.1 – .47.254 (4094টা)</li>
+    </ul>
+    <div class="dia">
+      <div class="stack">
+        <div class="eq" data-s="1"><span class="k">address</span> 172.16.<b>0010</b>1101.11001000<br><span class="k">mask   </span> 255.255.<b>1111</b>0000.00000000</div>
+        <div class="eq" data-s="2"><span class="k">AND     </span> 172.16.<span class="g">0010</span><span class="v">0000</span>.0 ⇒ <span class="g">172.16.32.0</span></div>
+        <div class="eq" data-s="3"><span class="k">host bit সব 1</span> 172.16.0010<span class="v">1111</span>.255 ⇒ <span class="g">172.16.47.255</span></div>
+        <div class="statrow" data-s="4">
+          <div class="stat"><div class="n b">/20</div><div class="t">network 172.16.32.0</div></div>
+          <div class="stat"><div class="n g">4094</div><div class="t">usable host</div></div>
+          <div class="stat"><div class="n r">47.255</div><div class="t">broadcast</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="note">আমার করা সমাধান — verify করে নিও।</div>
+</section>
+
+<!-- ============ 08 ============ -->
+<section id="subnet-split" data-part="Part 2 · Subnetting" data-cap="একটা network-কে চারটা সমান subnet-এ ভাগ করা।">
+  <div class="nosrc">ফাইলে নেই · বই থেকে</div>
+  <div class="kicker">Class 19 · Worked example 2</div>
+  <h2>192.168.10.0/24 ভেঙে 4টা subnet</h2>
+  <div class="cols w">
+    <ul class="bul">
+      <li data-s="1" data-cap="চারটা subnet দরকার — 4 = 2², তাই host part থেকে 2 bit ধার নিয়ে subnet part-এ যোগ করি: /24 → /26।"><b>4 subnet</b> ⇒ 2 bit ধার ⇒ /26</li>
+      <li data-s="2" data-cap="/26 mask = 255.255.255.192। প্রতি subnet-এর size 2^6 = 64 address — তাই network গুলো 64 পরপর: 0, 64, 128, 192।"><b>Size:</b> 64 address, mask .192</li>
+      <li data-s="3" data-cap="প্রতি subnet-এ 62 usable host (64 − network − broadcast)।"><b>Host:</b> 62 per subnet</li>
+      <li data-s="4" data-cap="Router-এর প্রতিটা interface একটা subnet-এ বসে, এবং forwarding table-এ এই চারটা prefix লাগে।"><b>Forwarding:</b> 4টা /26 prefix</li>
+    </ul>
+    <div class="dia">
+      <table class="tb mono" style="font-size:13px">
+        <tr><th>subnet</th><th>network</th><th>host range</th><th>broadcast</th></tr>
+        <tr data-s="2"><td>1</td><td><b>192.168.10.0/26</b></td><td>.1 – .62</td><td>.63</td></tr>
+        <tr data-s="2"><td>2</td><td><b>192.168.10.64/26</b></td><td>.65 – .126</td><td>.127</td></tr>
+        <tr data-s="2"><td>3</td><td><b>192.168.10.128/26</b></td><td>.129 – .190</td><td>.191</td></tr>
+        <tr data-s="2"><td>4</td><td><b>192.168.10.192/26</b></td><td>.193 – .254</td><td>.255</td></tr>
+      </table>
+      <div class="statrow" style="margin-top:14px" data-s="3">
+        <div class="stat"><div class="n b">/26</div><div class="t">255.255.255.192</div></div>
+        <div class="stat"><div class="n g">62</div><div class="t">host / subnet</div></div>
+        <div class="stat"><div class="n r">4</div><div class="t">subnet</div></div>
+      </div>
+    </div>
+  </div>
+  <div class="note">আমার করা সমাধান — verify করে নিও।</div>
+</section>
+
+<!-- ============ 09 ============ -->
+<section id="isp-block" data-part="Part 2 · Subnetting" data-cap="ISP কীভাবে একটা বড় block ভেঙে প্রতিষ্ঠানদের দেয়।">
+  <div class="nosrc">ফাইলে নেই · বই থেকে</div>
+  <div class="kicker">Class 19 · Address blocks</div>
+  <h2>ISP-র block থেকে organization-এর subnet</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="ISP-র block: 200.23.16.0/20 — উপরের 20 bit ISP-র, নিচের 12 bit ISP বণ্টন করতে পারে।"><b>ISP block:</b> 200.23.16.0/20</li>
+      <li data-s="2" data-cap="আটটা প্রতিষ্ঠানকে সমান ভাগ: প্রত্যেকে /23 — 3 bit বেশি, তাই 2³ = 8 ভাগ।"><b>8 org:</b> প্রত্যেকে /23</li>
+      <li data-s="3" data-cap="Route aggregation: বাইরের Internet শুধু একটা prefix 200.23.16.0/20 জানে — ISP-র ভেতরে ভাগ হয়।"><b>Aggregation:</b> বাইরে একটাই /20</li>
+    </ul>
+    <div class="dia">
+      <svg viewBox="0 0 600 340">
+        <g data-s="1"><rect x="20" y="10" width="560" height="44" rx="8" class="dk"/><text x="300" y="38" text-anchor="middle" class="b w">ISP: 200.23.16.0/20</text></g>
+        <g data-s="2">
+          <rect x="20"  y="90" width="130" height="50" rx="6" class="oB"/><text x="85"  y="112" text-anchor="middle" class="m b">org 0</text><text x="85"  y="128" text-anchor="middle" class="m">200.23.16.0/23</text>
+          <rect x="160" y="90" width="130" height="50" rx="6" class="oG"/><text x="225" y="112" text-anchor="middle" class="m b">org 1</text><text x="225" y="128" text-anchor="middle" class="m">200.23.18.0/23</text>
+          <rect x="300" y="90" width="130" height="50" rx="6" class="oB"/><text x="365" y="112" text-anchor="middle" class="m b">org 2</text><text x="365" y="128" text-anchor="middle" class="m">200.23.20.0/23</text>
+          <rect x="440" y="90" width="130" height="50" rx="6" class="oG"/><text x="505" y="112" text-anchor="middle" class="m b">org 3</text><text x="505" y="128" text-anchor="middle" class="m">200.23.22.0/23</text>
+          <text x="300" y="175" text-anchor="middle" class="m">… org 4 – org 7: 200.23.24.0/23 … 200.23.30.0/23</text>
+          <path class="ln" d="M300,54 V70 M85,70 H505 M85,70 V90 M225,70 V90 M365,70 V90 M505,70 V90"/>
+        </g>
+        <g data-s="3"><rect x="120" y="230" width="360" height="60" rx="8" class="oR"/><text x="300" y="256" text-anchor="middle" class="b">বাইরের Internet</text><text x="300" y="276" text-anchor="middle" class="mi">“200.23.16.0/20 → ISP”</text><path class="lR" d="M300,200 V228" marker-end="url(#ahR)"/></g>
+      </svg>
+    </div>
+  </div>
+  <div class="note">৮টা /23 = ৮ × 512 = 4096 = /20-র সব address (2¹²)।</div>
+</section>
+
+<!-- ============ 10 ============ -->
+<section id="addr-sources" data-part="Part 2 · Subnetting" data-cap="Private address আর ICANN — address কে বণ্টন করে।">
+  <div class="kicker">Class 19 · IP addressing: last words</div>
+  <h2>Private address ও address বণ্টন</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="Private address space: 10/8, 172.16/12, 192.168/16 — শুধু local network-এ ব্যবহার করা যায়, Internet-এ route হয় না।"><b>Private:</b> 10/8 · 172.16/12 · 192.168/16</li>
+      <li data-s="2" data-cap="ISP কীভাবে block পায়? ICANN 5টা regional registry-র মাধ্যমে বণ্টন করে, DNS root zone-ও সামলায়।"><b>ICANN:</b> 5 regional registry</li>
+      <li data-s="3" data-cap="2011 সালে IPv4-এর শেষ chunk বণ্টন হয়ে গেছে — তাই NAT আর IPv6।"><b>2011:</b> IPv4 ফুরিয়েছে</li>
+    </ul>
+    <div class="dia">
+      <table class="tb mono" style="font-size:14px">
+        <tr><th>private block</th><th>range</th></tr>
+        <tr data-s="1"><td>10.0.0.0/8</td><td>10.0.0.0 – 10.255.255.255</td></tr>
+        <tr data-s="1"><td>172.16.0.0/12</td><td>172.16.0.0 – 172.31.255.255</td></tr>
+        <tr data-s="1"><td>192.168.0.0/16</td><td>192.168.0.0 – 192.168.255.255</td></tr>
+      </table>
+      <div class="flowrow" style="margin-top:18px" data-s="2">
+        <div class="dbox" style="flex:1">ICANN</div><div class="ar">→</div><div class="obox" style="flex:1">5 RR</div><div class="ar">→</div><div class="obox" style="flex:1">ISP</div><div class="ar">→</div><div class="obox" style="flex:1">org</div>
+      </div>
+      <div class="obox red" style="margin-top:14px" data-s="3">32-bit মাত্র ≈ 4.3 বিলিয়ন address — NAT সাময়িক সমাধান, IPv6 (128-bit) স্থায়ী।</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 11 PART 3 ============ -->
+<section id="part-3" class="dark divider" data-background-color="#1a1a1a" data-part="Part 3 · DHCP" data-cap="Part 3: host কীভাবে IP address পায় — DHCP।">
+  <div class="kicker">Part 3</div>
+  <h1>DHCP</h1>
+  <div class="rule"></div>
+  <ol class="plist"></ol>
+</section>
+
+<!-- ============ 12 ============ -->
+<section id="dhcp-why" data-part="Part 3 · DHCP" data-cap="Host-এর IP address দুইভাবে আসে: হাতে লেখা অথবা DHCP থেকে।">
+  <div class="kicker">Class 19 · DHCP overview</div>
+  <h2>Host কীভাবে IP address পায়</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="প্রশ্ন দুটো: host তার network-এর ভেতরে address কীভাবে পায় (host part), আর network নিজে কীভাবে পায় (network part)।"><b>দুটো প্রশ্ন:</b> host part · network part</li>
+      <li data-s="2" data-cap="পুরোনো উপায়: system administrator config file-এ হাতে লিখে দেয় (যেমন UNIX-এ /etc/rc.config)।"><b>হাতে:</b> sysadmin config file</li>
+      <li data-s="3" data-cap="DHCP: Dynamic Host Configuration Protocol — network-এ ঢুকলে server থেকে address আপনা-আপনি পাওয়া, plug-and-play।"><b>DHCP:</b> server থেকে dynamically</li>
+      <li data-s="4" data-cap="DHCP-র সুবিধা: address-এর lease নবায়ন, address পুনর্ব্যবহার (শুধু connected থাকার সময় রাখে), mobile user সমর্থন।"><b>সুবিধা:</b> lease, reuse, mobile user</li>
+    </ul>
+    <div class="dia">
+      <div class="cmp">
+        <div class="card" data-s="2"><div class="ch" style="font-size:20px">হাতে config</div><div class="cs">hard-coded</div><div class="it">sysadmin প্রতিটা host-এ লেখে</div><div class="it">ভুল ও ঝামেলা বেশি</div></div>
+        <div class="card" data-s="3"><div class="ch" style="font-size:20px">DHCP</div><div class="cs">dynamic</div><div class="it">network-এ ঢুকলেই address</div><div class="it" data-s="4">lease: নবায়ন করা যায়, ফেরতও যায়</div></div>
+      </div>
+      <div class="obox" style="margin-top:14px" data-s="1">Host → ① <b>host part</b> (DHCP) &nbsp;·&nbsp; Network → ② <b>network part</b> (ISP-র block থেকে)</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 13 ============ -->
+<section id="dhcp-steps" data-part="Part 3 · DHCP" data-cap="DHCP-র চার ধাপ: discover, offer, request, ack।">
+  <div class="kicker">Class 19 · DHCP client-server scenario</div>
+  <h2>DHCP-র চার ধাপ</h2>
+  <div class="cols w">
+    <ul class="bul">
+      <li data-s="1" data-cap="Discover: নতুন client broadcast করে — 'এখানে DHCP server আছে?' source 0.0.0.0, port 68; destination 255.255.255.255, port 67।"><b>① Discover:</b> client broadcast করে [optional]</li>
+      <li data-s="2" data-cap="Offer: server একটা address প্রস্তাব করে (যেমন 223.1.2.4), lifetime 3600 sec। এটাও broadcast।"><b>② Offer:</b> server প্রস্তাব দেয় [optional]</li>
+      <li data-s="3" data-cap="Request: client প্রস্তাবিত address চেয়ে নেয়।"><b>③ Request:</b> client address চায়</li>
+      <li data-s="4" data-cap="ACK: server নিশ্চিত করে — client এখন ওই address ব্যবহার করতে পারে।"><b>④ ACK:</b> server নিশ্চিত করে</li>
+    </ul>
+    <div class="dia">
+      <seq hosts="Client|DHCP server 223.1.2.5" w="640" ml="150" mr="150" rowh="52">
+        <msg f="0" t="1" y="0" dy="0.8" l="DHCP discover" lp="0.5" s="1"/>
+        <note h="0" y="0.1" l="src 0.0.0.0, 68|dest 255.255.255.255, 67|transaction ID 654" side="l" c="m" s="1"/>
+        <msg f="1" t="0" y="1.4" dy="0.8" l="DHCP offer" lp="0.5" k="a" s="2"/>
+        <note h="1" y="1.5" l="yiaddr 223.1.2.4|lifetime 3600 s" side="r" c="m" s="2"/>
+        <msg f="0" t="1" y="2.8" dy="0.8" l="DHCP request" lp="0.5" s="3"/>
+        <note h="0" y="2.9" l="“I'd like 223.1.2.4”" side="l" c="m" s="3"/>
+        <msg f="1" t="0" y="4.2" dy="0.8" l="DHCP ACK" lp="0.5" k="a" s="4"/>
+        <note h="1" y="4.3" l="“You've got|223.1.2.4”" side="r" c="m" s="4"/>
+      </seq>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 14 ============ -->
+<section id="dhcp-more" data-part="Part 3 · DHCP" data-cap="DHCP শুধু IP address-ই দেয় না — আরও তথ্য দেয়।">
+  <div class="kicker">Class 19 · DHCP: more than IP addresses</div>
+  <h2>DHCP আরও কী দেয়</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="Client-এর first-hop router-এর address।"><b>First-hop router</b> address</li>
+      <li data-s="2" data-cap="DNS server-এর নাম ও IP address।"><b>DNS server</b> নাম ও IP</li>
+      <li data-s="3" data-cap="Network mask — address-এর কোন অংশ network আর কোন অংশ host।"><b>Network mask</b></li>
+      <li data-s="4" data-cap="Laptop DHCP request পাঠায় — UDP-তে, IP-তে, Ethernet frame-এ ভরে, destination FF:FF:FF:FF:FF:FF broadcast।"><b>Request:</b> UDP → IP → Ethernet broadcast</li>
+      <li data-s="5" data-cap="Router-এ থাকা DHCP server ACK বানায়, সব তথ্য সহ। Client তখন জানে: নিজের IP, router, DNS, mask।"><b>ACK:</b> সব তথ্য একসাথে</li>
+    </ul>
+    <div class="dia">
+      <svg viewBox="0 0 600 340">
+        <rect x="20" y="110" width="110" height="80" rx="8" class="o"/><text x="75" y="156" text-anchor="middle" class="b">laptop</text>
+        <rect x="400" y="110" width="150" height="80" rx="8" class="dk"/><text x="475" y="146" text-anchor="middle" class="b w">router</text><text x="475" y="166" text-anchor="middle" class="mw">DHCP server built-in</text>
+        <g data-s="4"><path class="lB" d="M130,130 H398" marker-end="url(#ahB)"/><text x="264" y="120" text-anchor="middle" class="mi tB">DHCP request</text>
+          <g transform="translate(160,138)"><rect width="200" height="22" class="oB"/><rect x="6" y="4" width="188" height="14" class="oG"/><rect x="12" y="7" width="176" height="8" class="oR"/></g>
+          <text x="260" y="180" text-anchor="middle" class="m">Ethernet ⊃ IP ⊃ UDP ⊃ DHCP</text></g>
+        <g data-s="5"><path class="lG" d="M398,170 H132" marker-end="url(#ahB)"/></g>
+        <g data-s="1"><rect x="150" y="226" width="130" height="30" rx="6" class="oB"/><text x="215" y="246" text-anchor="middle" class="m b">first-hop router</text></g>
+        <g data-s="2"><rect x="290" y="226" width="130" height="30" rx="6" class="oG"/><text x="355" y="246" text-anchor="middle" class="m b">DNS server</text></g>
+        <g data-s="3"><rect x="430" y="226" width="120" height="30" rx="6" class="oR"/><text x="490" y="246" text-anchor="middle" class="m b">network mask</text></g>
+        <g data-s="5"><rect x="20" y="226" width="120" height="30" rx="6" class="o"/><text x="80" y="246" text-anchor="middle" class="m b">my IP address</text></g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 15 PART 4 ============ -->
+<section id="part-4" class="dark divider" data-background-color="#1a1a1a" data-part="Part 4 · Practice" data-cap="Part 4: Study guide-এর প্রশ্ন আর subnetting practice।">
+  <div class="kicker">Part 4</div>
+  <h1>Practice</h1>
+  <div class="rule"></div>
+  <ol class="plist"></ol>
+</section>
+
+<!-- ============ 16 ============ -->
+<section id="practice" data-part="Part 4 · Practice" data-cap="Study guide ও নিজে বানানো প্রশ্ন — আগে ভাবো, তারপর Show answer।">
+  <div class="kicker">Study guide · Knowledge Test #1 · subnetting practice</div>
+  <h2>Practice questions</h2>
+  <div class="qa">
+    <div class="q" data-s="1" data-cap="KT#1 Q3: তিনটা private IP address space।">
+      <div class="qn">KT#1 · Q3</div>
+      <div class="qt">তিনটা private IP address space-এর নাম লেখো।</div>
+      <button>Show answer</button>
+      <div class="ans"><div><ul>
+        <li><b>10.0.0.0/8</b> · <b>172.16.0.0/12</b> · <b>192.168.0.0/16</b></li>
+        <li>এগুলো শুধু local network-এ চলে; Internet-এ route হয় না, তাই NAT লাগে।</li>
+      </ul></div></div>
+    </div>
+    <div class="q" data-s="2" data-cap="Exercise 1: broadcast domain ও subnet গোনা — পদ্ধতি।">
+      <div class="qn">Exercise 1 · পদ্ধতি</div>
+      <div class="qt">Network topology-তে broadcast domain আর required subnet সংখ্যা কীভাবে বের করবে?</div>
+      <button>Show answer</button>
+      <div class="ans"><div><ul>
+        <li>Router-এর প্রতিটা interface আলাদা <b>broadcast domain</b> — router broadcast আটকায়।</li>
+        <li>Switch/hub দিয়ে জোড়া device একই domain-এ। প্রতি domain = ১টা <b>subnet</b>।</li>
+        <li>সুতরাং subnet সংখ্যা = broadcast domain সংখ্যা। <i>(figure না থাকায় পদ্ধতি দিলাম)</i></li>
+      </ul></div></div>
+    </div>
+    <div class="q" data-s="3" data-cap="নিজের practice: 200.1.1.0/24 থেকে 5টা subnet।">
+      <div class="qn">Practice A</div>
+      <div class="qt">200.1.1.0/24 থেকে কমপক্ষে 5টা subnet দরকার। কোন prefix length, কত host?</div>
+      <button>Show answer</button>
+      <div class="ans"><div><ul>
+        <li>5 subnet ⇒ 3 bit লাগে (2³ = 8 ≥ 5) ⇒ <b>/27</b>, mask 255.255.255.224।</li>
+        <li>প্রতি subnet: 2⁵ − 2 = <b>30 host</b>। network: .0, .32, .64, .96, .128, …</li>
+        <li><i>(আমার করা সমাধান)</i></li>
+      </ul></div></div>
+    </div>
+    <div class="q" data-s="4" data-cap="নিজের practice: 192.168.5.77/28 কোন subnet-এ?">
+      <div class="qn">Practice B</div>
+      <div class="qt">192.168.5.77/28 কোন subnet-এ? broadcast ও host range কত?</div>
+      <button>Show answer</button>
+      <div class="ans"><div><ul>
+        <li>/28 ⇒ block size 16। 77 = 64 + 13 ⇒ network <b>192.168.5.64</b>।</li>
+        <li>Broadcast <b>192.168.5.79</b>, host <b>.65 – .78</b> (14 host)। <i>(আমার করা সমাধান)</i></li>
+      </ul></div></div>
+    </div>
+    <div class="q" data-s="5" data-cap="DHCP-র ধাপ কেন discover ও offer optional।">
+      <div class="qn">Concept check</div>
+      <div class="qt">DHCP-র discover আর offer ধাপ কখন বাদ দেওয়া যায়?</div>
+      <button>Show answer</button>
+      <div class="ans"><div><ul>
+        <li>Client যদি আগে পাওয়া কোনো address মনে রাখে ও আবার সেটা চায়, তখন সরাসরি <b>request → ACK</b>।</li>
+      </ul></div></div>
+    </div>
+  </div>
+</section>
+
+</div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+<script src="../../shared/course.js"></script>
+<script src="../../shared/diagrams.js"></script>
+<script src="../../shared/deck.js"></script>
+<script>Deck.start({ cls: 19 });</script>
+</body>
+</html>

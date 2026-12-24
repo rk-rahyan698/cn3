@@ -27,7 +27,8 @@ window.Deck = (function () {
 
     /* title timeline from the course map */
     document.querySelectorAll('.tl[data-fill]').forEach(function (tl) {
-      tl.innerHTML = C.classes.map(function (c) {
+      var curCh = C.classes.filter(function (c) { return c.n === cls; })[0].ch;
+      tl.innerHTML = C.classes.filter(function (c) { return c.ch === curCh; }).map(function (c) {
         var now = c.n === cls;
         return '<div class="n' + (now ? ' now' : '') + '"><div class="c">Class ' + c.n + (now ? ' <span class="today">আজ</span>' : '') + '</div><div class="t">' + c.short + '</div></div>';
       }).join('');
@@ -68,9 +69,9 @@ window.Deck = (function () {
       mh += '<button data-i="' + i + '"><span>' + pad(i + 1) + '</span>' + titleOf(s) + '</button>';
     });
     mlist.innerHTML = mh;
-    document.getElementById('mclasses').innerHTML = '<div class="sec">Chapter 3 · all classes</div>' +
-      C.classes.map(function (c) {
-        return '<a class="cl' + (c.n === cls ? ' on' : '') + '" href="../' + c.slug + '/index.html"><span>' + c.n + '</span>' + c.short + '</a>';
+    document.getElementById('mclasses').innerHTML = C.classes.map(function (c, i) {
+        var head = (i === 0 || C.classes[i - 1].ch !== c.ch) ? '<div class="sec">' + C.chapters[c.ch] + '</div>' : '';
+        return head + '<a class="cl' + (c.n === cls ? ' on' : '') + '" href="../' + c.slug + '/index.html"><span>' + c.n + '</span>' + c.short + '</a>';
       }).join('') + '<a class="cl" href="../../index.html"><span>⌂</span>Course home</a>';
     mlist.addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b) return;

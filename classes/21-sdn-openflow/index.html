@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Class 21 — Generalized forwarding (OpenFlow) & SDN control plane</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css">
+<link rel="stylesheet" href="../../shared/theme.css">
+</head>
+<body>
+<div class="reveal"><div class="slides">
+
+<!-- ============ 01 TITLE ============ -->
+<section id="title" class="dark" data-background-color="#1a1a1a" data-cap="Class 21 শুরু — → বা Space চাপো পরের ধাপের জন্য।">
+  <div class="tgrid">
+    <div>
+      <div class="kicker">CSE 323 · Chapter 4 · Class 21</div>
+      <h1>Generalized<br>forwarding<br>&amp; SDN</h1>
+      <div class="rule"></div>
+      <div class="sub">match-plus-action · OpenFlow · SDN controller</div>
+      <div class="learn"><span class="lk">আজ শিখবো</span>
+        Match-plus-action আর OpenFlow flow table<br>
+        একই abstraction-এ router, switch, firewall, NAT<br>
+        SDN control plane: controller, apps, OpenFlow messages
+      </div>
+      <div class="course">⚠ এই class-এর কনটেন্ট আপনার দেওয়া ফাইলে নেই — বইয়ের (Ch. 4.4, 5.5) standard কনটেন্ট থেকে বানানো<br>→ / Space: পরের ধাপ · ←: আগের ধাপ · M: সব slide · R: আবার দেখাও</div>
+    </div>
+    <div class="tl" data-fill></div>
+  </div>
+</section>
+
+<!-- ============ 02 PART 1 ============ -->
+<section id="part-1" class="dark divider" data-background-color="#1a1a1a" data-part="Part 1 · Generalized forwarding" data-cap="Part 1: generalized forwarding ও OpenFlow।">
+  <div class="kicker">Part 1</div>
+  <h1>Generalized forwarding &amp; OpenFlow</h1>
+  <div class="rule"></div>
+  <ol class="plist"></ol>
+</section>
+
+<!-- ============ 03 ============ -->
+<section id="match-action" data-part="Part 1 · Generalized forwarding" data-cap="Destination-based forwarding থেকে 'match plus action'-এর সাধারণীকরণ।">
+  <div class="nosrc">ফাইলে নেই · বই থেকে</div>
+  <div class="kicker">Class 21 · Match plus action</div>
+  <h2>Destination-based → generalized forwarding</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="এতদিন: শুধু destination IP address দেখে output port ঠিক হতো।"><b>আগে:</b> শুধু destination IP</li>
+      <li data-s="2" data-cap="Generalized forwarding: link, network ও transport layer-এর যেকোনো header field মিলিয়ে (match) action নেওয়া।"><b>এখন:</b> যেকোনো header field মেলাও</li>
+      <li data-s="3" data-cap="Action শুধু forward নয় — drop, বদলানো, copy, কিংবা controller-এ পাঠানোও।"><b>Action:</b> forward · drop · modify · …</li>
+      <li data-s="4" data-cap="এই table-কে বলে flow table; এক ধরনের match-plus-action abstraction।"><b>Flow table:</b> match → action</li>
+    </ul>
+    <div class="dia">
+      <svg viewBox="0 0 600 320">
+        <g data-s="1"><rect x="20" y="20" width="560" height="64" rx="8" class="oB"/><text x="300" y="46" text-anchor="middle" class="b">destination-based</text><text x="300" y="66" text-anchor="middle" class="mi">match: dst IP → action: output port</text></g>
+        <g data-s="2"><rect x="20" y="104" width="560" height="64" rx="8" class="oG"/><text x="300" y="130" text-anchor="middle" class="b">generalized forwarding</text><text x="300" y="150" text-anchor="middle" class="mi">match: MAC · IP · protocol · port …</text></g>
+        <g data-s="3"><rect x="20" y="188" width="560" height="44" rx="8" class="oR"/><text x="300" y="216" text-anchor="middle" class="mi b">action: forward · drop · modify field · send to controller</text></g>
+        <g data-s="4"><rect x="150" y="252" width="300" height="52" rx="8" class="dk"/><text x="300" y="283" text-anchor="middle" class="b w">flow table: match + action</text></g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 04 ============ -->
+<section id="of-table" data-part="Part 1 · Generalized forwarding" data-cap="OpenFlow flow table-এর প্রতিটা entry-তে তিন জিনিস।">
+  <div class="nosrc">ফাইলে নেই · বই থেকে</div>
+  <div class="kicker">Class 21 · OpenFlow flow table</div>
+  <h2>OpenFlow flow table: তিন অংশ</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="Match: header field-এর মান (pattern)। কিছু field wildcard (*) রাখা যায়।"><b>Match:</b> header field pattern</li>
+      <li data-s="2" data-cap="Action: match-করা packet-এর জন্য কী করতে হবে — একাধিক action থাকতে পারে।"><b>Actions:</b> forward, drop, modify, controller-এ</li>
+      <li data-s="3" data-cap="Counters: কতগুলো packet/byte match হয়েছে আর শেষ কখন — monitoring-এর জন্য।"><b>Counters:</b> packet ও byte সংখ্যা</li>
+      <li data-s="4" data-cap="Priority: একাধিক entry মিললে বেশি priority-র entry জেতে — longest prefix match-এর সাধারণ রূপ।"><b>Priority:</b> একাধিক মিললে বড়টা</li>
+    </ul>
+    <div class="dia">
+      <table class="tb mono" style="font-size:13px">
+        <tr><th>priority</th><th>match</th><th>action</th><th>counters</th></tr>
+        <tr data-s="1"><td data-s="4">200</td><td>IP dst = 51.6.0.8</td><td data-s="2">forward(port 6)</td><td data-s="3">pkts, bytes</td></tr>
+        <tr data-s="1"><td data-s="4">300</td><td>TCP dst port = 22</td><td data-s="2">drop</td><td data-s="3">pkts, bytes</td></tr>
+        <tr data-s="1"><td data-s="4">100</td><td>*  (সবকিছু)</td><td data-s="2">send to controller</td><td data-s="3">pkts, bytes</td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 05 ============ -->
+<section id="of-fields" data-part="Part 1 · Generalized forwarding" data-cap="OpenFlow তিন layer-এর header field মেলাতে পারে।">
+  <div class="nosrc">ফাইলে নেই · বই থেকে</div>
+  <div class="kicker">Class 21 · OpenFlow match fields</div>
+  <h2>কোন কোন field মেলানো যায়</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="Ingress port — packet কোন port দিয়ে ঢুকলো।"><b>Ingress port</b></li>
+      <li data-s="2" data-cap="Link layer: source ও destination MAC, Ethernet type, VLAN ID।"><b>Link layer:</b> MAC, Ethernet type, VLAN</li>
+      <li data-s="3" data-cap="Network layer: source ও destination IP, IP protocol, IP ToS।"><b>Network layer:</b> IP src/dst, protocol, ToS</li>
+      <li data-s="4" data-cap="Transport layer: TCP/UDP source ও destination port।"><b>Transport layer:</b> TCP/UDP port</li>
+      <li data-s="5" data-cap="একটা device-এ একসাথে layer 2, 3, 4 — router, switch, firewall-এর কাজ আলাদা নয়, একই table-এর।"><b>ফল:</b> এক table-এ সব layer</li>
+    </ul>
+    <div class="dia">
+      <svg viewBox="0 0 600 330">
+        <g data-s="1"><rect x="20" y="10" width="560" height="40" rx="6" class="og"/><text x="300" y="36" text-anchor="middle" class="mi b">ingress port</text></g>
+        <g data-s="2"><rect x="20" y="62" width="560" height="62" rx="6" class="oB"/><text x="300" y="82" text-anchor="middle" class="b">link layer (L2)</text><text x="300" y="104" text-anchor="middle" class="mi">src MAC · dst MAC · eth type · VLAN id</text></g>
+        <g data-s="3"><rect x="20" y="136" width="560" height="62" rx="6" class="oG"/><text x="300" y="156" text-anchor="middle" class="b">network layer (L3)</text><text x="300" y="178" text-anchor="middle" class="mi">src IP · dst IP · IP protocol · IP ToS</text></g>
+        <g data-s="4"><rect x="20" y="210" width="560" height="62" rx="6" class="oR"/><text x="300" y="230" text-anchor="middle" class="b">transport layer (L4)</text><text x="300" y="252" text-anchor="middle" class="mi">TCP/UDP src port · dst port</text></g>
+        <g data-s="5"><rect x="130" y="286" width="340" height="36" rx="8" class="dk"/><text x="300" y="309" text-anchor="middle" class="b w">router + switch + firewall = এক table</text></g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 06 ============ -->
+<section id="of-examples" data-part="Part 1 · Generalized forwarding" data-cap="একই flow table দিয়ে router, firewall, switch আর NAT-এর কাজ।">
+  <div class="nosrc">ফাইলে নেই · বই থেকে</div>
+  <div class="kicker">Class 21 · OpenFlow examples</div>
+  <h2>একই table, চার রকম device</h2>
+  <div class="cols w">
+    <ul class="bul">
+      <li data-s="1" data-cap="Router: destination IP মিলিয়ে নির্দিষ্ট output port-এ পাঠানো।"><b>Router:</b> dst IP → forward</li>
+      <li data-s="2" data-cap="Firewall: নির্দিষ্ট TCP port-এ (যেমন 22) ঢোকা packet drop।"><b>Firewall:</b> match → drop</li>
+      <li data-s="3" data-cap="Link-layer switch: destination MAC দেখে port ঠিক করা।"><b>Switch:</b> dst MAC → forward</li>
+      <li data-s="4" data-cap="NAT: match করে address ও port field বদলে (set-field) তারপর forward।"><b>NAT:</b> header field বদলে forward</li>
+    </ul>
+    <div class="dia">
+      <table class="tb mono" style="font-size:12.5px">
+        <tr><th>device</th><th>match</th><th>action</th></tr>
+        <tr data-s="1"><td>router</td><td>IP dst = 51.6.0.0/16</td><td>forward(port 3)</td></tr>
+        <tr data-s="2"><td>firewall</td><td>IP proto = TCP, dst port = 22</td><td>drop</td></tr>
+        <tr data-s="3"><td>switch</td><td>dst MAC = 22:A7:23:11:E1:02</td><td>forward(port 3)</td></tr>
+        <tr data-s="4"><td>NAT</td><td>IP src = 10.0.0.1, TCP src port = 3345</td><td>set src IP = 138.76.29.7<br>set src port = 5001<br>forward(WAN port)</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="note">উদাহরণের মানগুলো ব্যাখ্যার জন্য — আমার তৈরি।</div>
+</section>
+
+<!-- ============ 07 PART 2 ============ -->
+<section id="part-2" class="dark divider" data-background-color="#1a1a1a" data-part="Part 2 · SDN control plane" data-cap="Part 2: SDN control plane।">
+  <div class="kicker">Part 2</div>
+  <h1>SDN control plane</h1>
+  <div class="rule"></div>
+  <ol class="plist"></ol>
+</section>
+
+<!-- ============ 08 ============ -->
+<section id="sdn-why" data-part="Part 2 · SDN control plane" data-cap="Control plane করার দুই পদ্ধতি: per-router বনাম logically centralized।">
+  <div class="nosrc">ফাইলে নেই · বই থেকে</div>
+  <div class="kicker">Class 21 · Software-defined networking</div>
+  <h2>Control plane: per-router বনাম centralized</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="প্রচলিত: প্রতিটা router-এ routing algorithm চলে, router গুলো নিজেদের মধ্যে কথা বলে।"><b>প্রচলিত:</b> প্রতি router-এ control logic</li>
+      <li data-s="2" data-cap="SDN: control logic আলাদা — এক logically centralized controller, remote server-এ।"><b>SDN:</b> remote controller</li>
+      <li data-s="3" data-cap="Router গুলো শুধু flow table অনুযায়ী forward করে — সহজ, সস্তা packet switch।"><b>Router:</b> শুধু forward</li>
+      <li data-s="4" data-cap="সুবিধা: সহজ network management, flow table programmable, নতুন feature software-এ।"><b>সুবিধা:</b> programmable, সহজ management</li>
+    </ul>
+    <div class="dia">
+      <svg viewBox="0 0 600 330">
+        <g data-s="1">
+          <text x="150" y="18" text-anchor="middle" class="mi b">per-router control</text>
+          <rect x="30" y="36" width="80" height="50" rx="8" class="o"/><text x="70" y="66" text-anchor="middle" class="m b">router</text>
+          <rect x="190" y="36" width="80" height="50" rx="8" class="o"/><text x="230" y="66" text-anchor="middle" class="m b">router</text>
+          <rect x="110" y="140" width="80" height="50" rx="8" class="o"/><text x="150" y="170" text-anchor="middle" class="m b">router</text>
+          <path class="lB" d="M110,61 H190 M80,86 L130,140 M220,86 L170,140" />
+          <text x="150" y="215" text-anchor="middle" class="m">প্রতিটায় routing algorithm</text>
+        </g>
+        <g data-s="2">
+          <text x="450" y="18" text-anchor="middle" class="mi b">SDN</text>
+          <rect x="390" y="30" width="120" height="44" rx="8" class="dk"/><text x="450" y="57" text-anchor="middle" class="b w">controller</text>
+          <rect x="330" y="150" width="70" height="44" rx="8" class="oG"/><text x="365" y="177" text-anchor="middle" class="m b">switch</text>
+          <rect x="415" y="150" width="70" height="44" rx="8" class="oG"/><text x="450" y="177" text-anchor="middle" class="m b">switch</text>
+          <rect x="500" y="150" width="70" height="44" rx="8" class="oG"/><text x="535" y="177" text-anchor="middle" class="m b">switch</text>
+          <path class="lR dash" d="M430,74 L375,150 M450,74 V150 M470,74 L525,150" />
+        </g>
+        <g data-s="3"><text x="450" y="125" text-anchor="middle" class="m tR">flow table পাঠায়</text></g>
+        <g data-s="4"><rect x="40" y="250" width="520" height="56" rx="8" class="oG"/><text x="300" y="274" text-anchor="middle" class="b">programmable · centralized view · সহজ management</text><text x="300" y="294" text-anchor="middle" class="m">নতুন policy = controller-এর software বদলানো</text></g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 09 ============ -->
+<section id="sdn-arch" data-part="Part 2 · SDN control plane" data-cap="SDN-এর তিন স্তর: control apps, controller, data-plane switch।">
+  <div class="nosrc">ফাইলে নেই · বই থেকে</div>
+  <div class="kicker">Class 21 · SDN architecture</div>
+  <h2>SDN controller-এর কাঠামো</h2>
+  <div class="cols w">
+    <ul class="bul">
+      <li data-s="1" data-cap="নিচে data-plane switch — flow table আছে, কিন্তু নিজে সিদ্ধান্ত নেয় না।"><b>Data plane:</b> OpenFlow switch</li>
+      <li data-s="2" data-cap="মাঝে SDN controller: network-state (topology, link state), আর switch-এর সাথে কথা বলার communication layer।"><b>Controller:</b> network state + communication</li>
+      <li data-s="3" data-cap="Controller ও switch-এর মাঝের interface (southbound) হলো OpenFlow protocol।"><b>Southbound:</b> OpenFlow</li>
+      <li data-s="4" data-cap="উপরে network-control app — routing, access control, load balancing — controller-এর API (northbound) ব্যবহার করে।"><b>Northbound:</b> API → control apps</li>
+    </ul>
+    <div class="dia">
+      <svg viewBox="0 0 640 340">
+        <g data-s="4">
+          <rect x="20" y="10" width="600" height="70" rx="10" class="oR"/><text x="320" y="30" text-anchor="middle" class="mi b tR">network-control applications</text>
+          <rect x="40" y="40" width="160" height="30" rx="5" class="o"/><text x="120" y="60" text-anchor="middle" class="m b">routing</text>
+          <rect x="240" y="40" width="160" height="30" rx="5" class="o"/><text x="320" y="60" text-anchor="middle" class="m b">access control</text>
+          <rect x="440" y="40" width="160" height="30" rx="5" class="o"/><text x="520" y="60" text-anchor="middle" class="m b">load balancing</text>
+          <path class="lR" d="M320,80 V108" marker-end="url(#ahR)"/><text x="330" y="100" class="m tR">northbound API</text>
+        </g>
+        <g data-s="2">
+          <rect x="20" y="110" width="600" height="110" rx="10" class="oB"/><text x="320" y="130" text-anchor="middle" class="mi b tB">SDN controller</text>
+          <rect x="40" y="144" width="270" height="62" rx="5" class="o"/><text x="175" y="168" text-anchor="middle" class="m b">network-wide state</text><text x="175" y="188" text-anchor="middle" class="m">topology · links · flow tables</text>
+          <rect x="330" y="144" width="270" height="62" rx="5" class="o"/><text x="465" y="168" text-anchor="middle" class="m b">communication layer</text><text x="465" y="188" text-anchor="middle" class="m">controller ⇄ switch</text>
+        </g>
+        <g data-s="3"><path class="lB" d="M320,220 V248" marker-end="url(#ahB)"/><path class="lB" d="M300,248 V222" marker-end="url(#ahB)"/><text x="336" y="240" class="m tB">southbound: OpenFlow</text></g>
+        <g data-s="1">
+          <rect x="60" y="252" width="110" height="60" rx="8" class="oG"/><text x="115" y="278" text-anchor="middle" class="m b">switch</text><text x="115" y="296" text-anchor="middle" class="m">flow table</text>
+          <rect x="230" y="252" width="110" height="60" rx="8" class="oG"/><text x="285" y="278" text-anchor="middle" class="m b">switch</text><text x="285" y="296" text-anchor="middle" class="m">flow table</text>
+          <rect x="400" y="252" width="110" height="60" rx="8" class="oG"/><text x="455" y="278" text-anchor="middle" class="m b">switch</text><text x="455" y="296" text-anchor="middle" class="m">flow table</text>
+          <text x="560" y="286" text-anchor="middle" class="m">… data plane</text>
+        </g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 10 ============ -->
+<section id="of-msgs" data-part="Part 2 · SDN control plane" data-cap="OpenFlow protocol-এর মূল message।">
+  <div class="nosrc">ফাইলে নেই · বই থেকে</div>
+  <div class="kicker">Class 21 · OpenFlow protocol</div>
+  <h2>OpenFlow message</h2>
+  <div class="cols w">
+    <ul class="bul">
+      <li data-s="1" data-cap="Controller থেকে switch: configuration জানা, switch-এর state (flow table, statistics) পড়া, flow entry যোগ/বদল করা।"><b>Controller → switch:</b> configure · read-state · modify-state</li>
+      <li data-s="2" data-cap="packet-out: controller switch-কে বলে একটা নির্দিষ্ট packet নির্দিষ্ট port দিয়ে পাঠাতে।"><b>packet-out</b> controller → switch</li>
+      <li data-s="3" data-cap="Switch থেকে controller: packet-in (match না হওয়া packet), flow-removed (entry মুছেছে), port-status (link up/down)।"><b>Switch → controller:</b> packet-in · flow-removed · port-status</li>
+    </ul>
+    <div class="dia">
+      <seq hosts="SDN controller|OpenFlow switch" w="620" ml="130" mr="130" rowh="50">
+        <msg f="0" t="1" y="0" dy="0.8" l="modify-state (add flow entry)" lp="0.5" s="1"/>
+        <msg f="0" t="1" y="1.2" dy="0.8" l="packet-out" lp="0.5" s="2"/>
+        <msg f="1" t="0" y="2.4" dy="0.8" l="packet-in (no match)" lp="0.5" k="a" s="3"/>
+        <msg f="1" t="0" y="3.6" dy="0.8" l="port-status (link down)" lp="0.5" k="a" s="3"/>
+        <msg f="1" t="0" y="4.8" dy="0.8" l="flow-removed" lp="0.5" k="a" s="3"/>
+      </seq>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 11 ============ -->
+<section id="sdn-example" data-part="Part 2 · SDN control plane" data-cap="Link ব্যর্থ হলে SDN কীভাবে সামলায় — ধাপে ধাপে।">
+  <div class="nosrc">ফাইলে নেই · বই থেকে</div>
+  <div class="kicker">Class 21 · SDN scenario</div>
+  <h2>Link failure: SDN কীভাবে সামলায়</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="Switch একটা link ব্যর্থ হতে দেখে — port-status message দিয়ে controller-কে জানায়।"><b>১:</b> switch → controller: port-status</li>
+      <li data-s="2" data-cap="Controller network-state update করে — link টা এখন নেই।"><b>২:</b> controller state update</li>
+      <li data-s="3" data-cap="Routing application নতুন পথ হিসাব করে (যেমন shortest path)।"><b>৩:</b> routing app নতুন পথ বের করে</li>
+      <li data-s="4" data-cap="Controller প্রভাবিত switch-গুলোর flow table বদলায় — modify-state message।"><b>৪:</b> নতুন flow entry পাঠায়</li>
+    </ul>
+    <div class="dia">
+      <svg viewBox="0 0 600 330">
+        <rect x="200" y="14" width="200" height="44" rx="8" class="dk"/><text x="300" y="42" text-anchor="middle" class="b w">SDN controller</text>
+        <g data-s="3"><rect x="430" y="20" width="150" height="32" rx="6" class="oR"/><text x="505" y="41" text-anchor="middle" class="m b">routing app: নতুন পথ</text><path class="lR" d="M430,36 H402" marker-end="url(#ahR)"/></g>
+        <rect x="60" y="160" width="90" height="44" rx="8" class="oG"/><text x="105" y="187" text-anchor="middle" class="m b">s1</text>
+        <rect x="255" y="130" width="90" height="44" rx="8" class="oG"/><text x="300" y="157" text-anchor="middle" class="m b">s2</text>
+        <rect x="255" y="240" width="90" height="44" rx="8" class="oG"/><text x="300" y="267" text-anchor="middle" class="m b">s3</text>
+        <rect x="450" y="160" width="90" height="44" rx="8" class="oG"/><text x="495" y="187" text-anchor="middle" class="m b">s4</text>
+        <path class="ln" d="M150,175 L255,152 M150,190 L255,260 M345,152 L450,175 M345,262 L450,190"/>
+        <g data-s="1"><path class="lR" d="M295,176 L305,238"/><text x="326" y="212" class="mi tR">✕ link down</text>
+          <path class="lR dash" d="M255,148 L210,68 L210,58" marker-end="url(#ahR)"/></g>
+        <g data-s="2"><text x="300" y="96" text-anchor="middle" class="mi">state: s2–s3 নেই</text></g>
+        <g data-s="4"><path class="lB dash" d="M330,38 L440,160" marker-end="url(#ahB)"/><path class="lB dash" d="M270,58 L120,160" marker-end="url(#ahB)"/><text x="300" y="312" text-anchor="middle" class="mi tB">modify-state → s1, s4</text></g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 12 PART 3 ============ -->
+<section id="part-3" class="dark divider" data-background-color="#1a1a1a" data-part="Part 3 · Practice" data-cap="Part 3: practice — Study guide-এ এই অংশের প্রশ্ন নেই, তাই নিজে বানিয়েছি।">
+  <div class="kicker">Part 3</div>
+  <h1>Practice</h1>
+  <div class="rule"></div>
+  <ol class="plist"></ol>
+</section>
+
+<!-- ============ 13 ============ -->
+<section id="practice" data-part="Part 3 · Practice" data-cap="Study guide-এ এই class-এর প্রশ্ন নেই — নিচের প্রশ্ন আমার বানানো।">
+  <div class="kicker">নিজের বানানো practice (study guide-এ নেই)</div>
+  <h2>Practice questions</h2>
+  <div class="qa">
+    <div class="q" data-s="1" data-cap="Q1: destination-based ও generalized forwarding।">
+      <div class="qn">Q1</div>
+      <div class="qt">Destination-based forwarding আর generalized forwarding-এর পার্থক্য কী?</div>
+      <button>Show answer</button>
+      <div class="ans"><div><ul>
+        <li><b>Destination-based:</b> শুধু destination IP দিয়ে output port।</li>
+        <li><b>Generalized:</b> link/network/transport layer-এর যেকোনো header field মিলিয়ে (match), তারপর forward/drop/modify/controller-এ পাঠানো (action)।</li>
+      </ul></div></div>
+    </div>
+    <div class="q" data-s="2" data-cap="Q2: OpenFlow entry-র তিন অংশ।">
+      <div class="qn">Q2</div>
+      <div class="qt">OpenFlow flow table entry-র তিন অংশ কী কী?</div>
+      <button>Show answer</button>
+      <div class="ans"><div><ul>
+        <li><b>Match</b> (header field pattern), <b>Actions</b> (forward, drop, modify…), <b>Counters</b> (packet/byte সংখ্যা)। সাথে priority।</li>
+      </ul></div></div>
+    </div>
+    <div class="q" data-s="3" data-cap="Q3: SSH block করার flow entry।">
+      <div class="qn">Q3</div>
+      <div class="qt">সব SSH (TCP port 22) traffic block করার জন্য flow entry লেখো।</div>
+      <button>Show answer</button>
+      <div class="ans"><div><ul>
+        <li>Match: <b>IP protocol = TCP, TCP dst port = 22</b> · Action: <b>drop</b>। (উঁচু priority দিয়ে।)</li>
+      </ul></div></div>
+    </div>
+    <div class="q" data-s="4" data-cap="Q4: SDN-এর সুবিধা।">
+      <div class="qn">Q4</div>
+      <div class="qt">SDN-এ control plane আলাদা করার দুটো সুবিধা লেখো।</div>
+      <button>Show answer</button>
+      <div class="ans"><div><ul>
+        <li>Network-wide view থেকে সহজ ও সুসংহত management (traffic engineering, policy)।</li>
+        <li>Flow table programmable — নতুন feature software বদলে, hardware বদলে নয়।</li>
+      </ul></div></div>
+    </div>
+    <div class="q" data-s="5" data-cap="Q5: northbound ও southbound।">
+      <div class="qn">Q5</div>
+      <div class="qt">Northbound ও southbound interface কোনটা কী?</div>
+      <button>Show answer</button>
+      <div class="ans"><div><ul>
+        <li><b>Southbound:</b> controller ↔ switch (OpenFlow)। <b>Northbound:</b> controller ↔ network-control apps (API)।</li>
+      </ul></div></div>
+    </div>
+  </div>
+</section>
+
+</div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+<script src="../../shared/course.js"></script>
+<script src="../../shared/diagrams.js"></script>
+<script src="../../shared/deck.js"></script>
+<script>Deck.start({ cls: 21 });</script>
+</body>
+</html>

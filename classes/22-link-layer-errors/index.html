@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Class 22 — Link layer services & error detection</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css">
+<link rel="stylesheet" href="../../shared/theme.css">
+</head>
+<body>
+<div class="reveal"><div class="slides">
+
+<!-- ============ 01 TITLE ============ -->
+<section id="title" class="dark" data-background-color="#1a1a1a" data-cap="Class 22 শুরু — → বা Space চাপো পরের ধাপের জন্য।">
+  <div class="tgrid">
+    <div>
+      <div class="kicker">CSE 323 · Chapter 6 · Class 22</div>
+      <h1>Link layer<br>&amp; error<br>detection</h1>
+      <div class="rule"></div>
+      <div class="sub">framing · link access · parity · checksum · CRC</div>
+      <div class="learn"><span class="lk">আজ শিখবো</span>
+        Link layer কী কাজ করে — ৬টা service<br>
+        Error detection: parity, checksum, CRC<br>
+        CRC-র worked example হাতে করা
+      </div>
+      <div class="course">Study guide Ch. 6 (6.1) + বইয়ের Ch. 6.1–6.2 — ⚠ Network/Link layer-এর লেকচার স্লাইড এই অংশে নেই; error detection বই থেকে<br>→ / Space: পরের ধাপ · ←: আগের ধাপ · M: সব slide · R: আবার দেখাও</div>
+    </div>
+    <div class="tl" data-fill></div>
+  </div>
+</section>
+
+<!-- ============ 02 PART 1 ============ -->
+<section id="part-1" class="dark divider" data-background-color="#1a1a1a" data-part="Part 1 · Link layer services" data-cap="Part 1: link layer-এর ধারণা ও services।">
+  <div class="kicker">Part 1</div>
+  <h1>Link layer services</h1>
+  <div class="rule"></div>
+  <ol class="plist"></ol>
+</section>
+
+<!-- ============ 03 ============ -->
+<section id="link-intro" data-part="Part 1 · Link layer services" data-cap="Link layer: এক node থেকে পাশের node-এ datagram পৌঁছানো।">
+  <div class="nosrc part">আংশিক ফাইলে · বাকিটা বই থেকে</div>
+  <div class="kicker">Class 22 · Link layer: introduction</div>
+  <h2>Link layer কী করে</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="Node: host, router, switch — যেকোনো device যে link layer চালায়। Link: দুই পাশের node-কে জোড়া communication channel।"><b>Node</b> ও <b>link</b></li>
+      <li data-s="2" data-cap="Network layer-এর datagram পুরো পথে যায়, কিন্তু প্রতিটা link পার হয় আলাদা link-layer protocol দিয়ে।"><b>Datagram:</b> হপ-বাই-হপ, link-এর পর link</li>
+      <li data-s="3" data-cap="Link layer datagram-কে frame-এ encapsulate করে — header ও trailer দিয়ে।"><b>Frame:</b> datagram + header + trailer</li>
+      <li data-s="4" data-cap="Link layer দায়িত্ব শুধু এক link-এর: দুটো পাশের node-এর মধ্যে frame পৌঁছানো।"><b>দায়িত্ব:</b> এক hop-এর মধ্যে frame</li>
+    </ul>
+    <div class="dia">
+      <svg viewBox="0 0 600 300">
+        <g data-s="1">
+          <rect x="10" y="100" width="80" height="50" rx="8" class="o"/><text x="50" y="130" text-anchor="middle" class="b">host</text>
+          <rect x="190" y="100" width="80" height="50" rx="8" class="dk"/><text x="230" y="130" text-anchor="middle" class="b w">router</text>
+          <rect x="330" y="100" width="80" height="50" rx="8" class="dk"/><text x="370" y="130" text-anchor="middle" class="b w">router</text>
+          <rect x="510" y="100" width="80" height="50" rx="8" class="o"/><text x="550" y="130" text-anchor="middle" class="b">host</text>
+        </g>
+        <g data-s="1"><path class="lg" d="M90,125 H190 M270,125 H330 M410,125 H510" /><text x="140" y="116" text-anchor="middle" class="m">link</text><text x="300" y="116" text-anchor="middle" class="m">link</text><text x="460" y="116" text-anchor="middle" class="m">link</text></g>
+        <g data-s="2"><path class="lB" d="M50,100 V70 H550 V100" marker-end="url(#ahB)"/><text x="300" y="62" text-anchor="middle" class="mi tB">datagram (network layer)</text></g>
+        <g data-s="3">
+          <g transform="translate(40,190)"><rect width="260" height="34" class="oR"/><rect x="40" y="4" width="180" height="26" class="oB"/><text x="130" y="22" text-anchor="middle" class="m b">datagram</text><text x="20" y="22" text-anchor="middle" class="m b">H</text><text x="240" y="22" text-anchor="middle" class="m b">T</text></g>
+          <text x="170" y="246" text-anchor="middle" class="mi">frame</text>
+        </g>
+        <g data-s="4"><rect x="330" y="186" width="250" height="44" rx="8" class="oG"/><text x="455" y="214" text-anchor="middle" class="mi b tG">এক link = এক link-layer protocol</text></g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 04 ============ -->
+<section id="services" data-part="Part 1 · Link layer services" data-cap="Link layer-এর মূল services।">
+  <div class="nosrc part">আংশিক ফাইলে · বাকিটা বই থেকে</div>
+  <div class="kicker">Study guide · Knowledge Test #1 Q1</div>
+  <h2>Link layer-এর ছয় service</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="Framing: datagram-কে frame-এ মুড়ে ফেলা — header ও trailer যোগ।"><b>১ Framing</b></li>
+      <li data-s="2" data-cap="Link access: shared medium-এ কখন frame পাঠানো যাবে — MAC protocol (Class 23)।"><b>২ Link access</b> (MAC protocol)</li>
+      <li data-s="3" data-cap="Reliable delivery: link-এর মধ্যে ack-সহ নিশ্চিত পৌঁছানো — সাধারণত wireless-এ বেশি দরকার।"><b>৩ Reliable delivery</b></li>
+      <li data-s="4" data-cap="Flow control: sender যেন receiver-কে overwhelm না করে।"><b>৪ Flow control</b></li>
+      <li data-s="5" data-cap="Error detection: signal attenuation বা noise-এ bit উল্টে গেলে receiver ধরে ও retransmit চায় বা drop করে।"><b>৫ Error detection</b></li>
+      <li data-s="6" data-cap="Error correction: কিছু ক্ষেত্রে receiver নিজেই bit error ঠিক করে। আরও আছে half/full-duplex।"><b>৬ Error correction</b> (+ duplex)</li>
+    </ul>
+    <div class="dia">
+      <div class="stack">
+        <div class="obox" data-s="1"><b>Framing</b> — datagram → <span class="mono">[ H | datagram | T ]</span></div>
+        <div class="obox blue" data-s="2"><b>Link access</b> — shared channel-এ কার পালা (Class 23)</div>
+        <div class="obox" data-s="3"><b>Reliable delivery</b> — link-level ack, retransmit</div>
+        <div class="obox" data-s="4"><b>Flow control</b> — sender ↔ receiver-এর গতি</div>
+        <div class="obox red" data-s="5"><b>Error detection</b> — আজ বিস্তারিত</div>
+        <div class="obox red" data-s="6"><b>Error correction</b> — bit error নিজে ঠিক করা</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 05 ============ -->
+<section id="where" data-part="Part 1 · Link layer services" data-cap="Link layer কোথায় implement হয়।">
+  <div class="nosrc part">আংশিক ফাইলে · বাকিটা বই থেকে</div>
+  <div class="kicker">Class 22 · Where is the link layer implemented</div>
+  <h2>Link layer থাকে adapter-এ</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="প্রতিটা host-এ link layer network adapter বা NIC-এ implement করা।"><b>NIC / adapter:</b> প্রতি host-এ</li>
+      <li data-s="2" data-cap="Adapter-এ আছে controller (hardware chip), যা frame তৈরি, error check ইত্যাদি করে।"><b>Hardware:</b> controller chip</li>
+      <li data-s="3" data-cap="উপরের অংশ software — host-এর CPU-তে: network layer-এর সাথে যোগাযোগ, error condition সামলানো।"><b>Software:</b> host CPU-তে</li>
+      <li data-s="4" data-cap="তাই link layer hardware ও software-এর মিলনস্থল — network layer ও physical layer-এর মাঝে।"><b>মিলনস্থল:</b> hardware + software</li>
+    </ul>
+    <div class="dia">
+      <svg viewBox="0 0 600 320">
+        <rect x="30" y="20" width="340" height="270" rx="10" class="o"/><text x="200" y="14" text-anchor="middle" class="mi b">host</text>
+        <rect x="50" y="40" width="300" height="50" rx="6" class="og"/><text x="200" y="70" text-anchor="middle" class="m">application · transport · network</text>
+        <g data-s="3"><rect x="50" y="110" width="300" height="50" rx="6" class="oB"/><text x="200" y="132" text-anchor="middle" class="m b">link layer (software)</text><text x="200" y="148" text-anchor="middle" class="m">CPU + memory</text></g>
+        <g data-s="1"><rect x="50" y="190" width="300" height="80" rx="6" class="oG"/><text x="200" y="210" text-anchor="middle" class="m b">network adapter (NIC)</text></g>
+        <g data-s="2"><rect x="70" y="222" width="130" height="36" rx="5" class="o"/><text x="135" y="244" text-anchor="middle" class="m b">controller</text><rect x="210" y="222" width="120" height="36" rx="5" class="o"/><text x="270" y="244" text-anchor="middle" class="m b">physical (PHY)</text></g>
+        <g data-s="4"><path class="lR" d="M200,160 V188" marker-end="url(#ahR)"/><path class="lB" d="M370,240 H570" marker-end="url(#ahB)"/><text x="470" y="228" text-anchor="middle" class="mi tB">link</text></g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 06 PART 2 ============ -->
+<section id="part-2" class="dark divider" data-background-color="#1a1a1a" data-part="Part 2 · Error detection" data-cap="Part 2: error detection — parity, checksum, CRC।">
+  <div class="kicker">Part 2</div>
+  <h1>Error detection</h1>
+  <div class="rule"></div>
+  <ol class="plist"></ol>
+</section>
+
+<!-- ============ 07 ============ -->
+<section id="ed-idea" data-part="Part 2 · Error detection" data-cap="Error detection: data-র সাথে বাড়তি bit পাঠিয়ে ভুল ধরা।">
+  <div class="nosrc">ফাইলে নেই · বই থেকে</div>
+  <div class="kicker">Class 22 · Error detection basics</div>
+  <h2>Error detection-এর ধারণা</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="Sender data D-র সাথে EDC (error detection and correction) bit যোগ করে পাঠায়।"><b>D + EDC:</b> data সাথে extra bit</li>
+      <li data-s="2" data-cap="পথে noise-এ কিছু bit উল্টে যেতে পারে।"><b>পথে:</b> bit flip হতে পারে</li>
+      <li data-s="3" data-cap="Receiver D' ও EDC' থেকে হিসাব মিলিয়ে দেখে — না মিললে error ধরা পড়ে।"><b>Receiver:</b> আবার হিসাব করে মেলায়</li>
+      <li data-s="4" data-cap="১০০% নিশ্চিত নয়: কিছু error ধরা পড়ে না (undetected)। বেশি EDC bit মানে ভালো সুরক্ষা, কিন্তু overhead বেশি।"><b>সীমা:</b> সব error ধরা যায় না</li>
+    </ul>
+    <div class="dia">
+      <svg viewBox="0 0 600 300">
+        <g data-s="1"><rect x="20" y="30" width="170" height="50" rx="8" class="oB"/><text x="105" y="60" text-anchor="middle" class="b">D (data)</text>
+          <rect x="190" y="30" width="80" height="50" rx="8" class="oR"/><text x="230" y="60" text-anchor="middle" class="b">EDC</text></g>
+        <g data-s="2"><path class="lB" d="M280,55 H370" marker-end="url(#ahB)"/><text x="325" y="46" text-anchor="middle" class="mi tR">noise ✕</text></g>
+        <g data-s="3"><rect x="380" y="30" width="130" height="50" rx="8" class="o"/><text x="445" y="60" text-anchor="middle" class="b">D'</text>
+          <rect x="510" y="30" width="70" height="50" rx="8" class="o"/><text x="545" y="60" text-anchor="middle" class="b">EDC'</text>
+          <rect x="380" y="130" width="200" height="50" rx="8" class="dk"/><text x="480" y="160" text-anchor="middle" class="b w">error হয়েছে?</text><path class="ln" d="M480,80 V128" marker-end="url(#ah)"/></g>
+        <g data-s="4"><rect x="20" y="210" width="560" height="60" rx="8" class="oR"/><text x="300" y="236" text-anchor="middle" class="b">detected ⇒ drop বা retransmit</text><text x="300" y="256" text-anchor="middle" class="m">undetected error-ও সম্ভব — তাই শক্তিশালী code (CRC) লাগে</text></g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 08 ============ -->
+<section id="parity" data-part="Part 2 · Error detection" data-cap="Parity bit: সবচেয়ে সরল error detection।">
+  <div class="nosrc">ফাইলে নেই · বই থেকে</div>
+  <div class="kicker">Class 22 · Parity checking</div>
+  <h2>Single-bit parity ও two-dimensional parity</h2>
+  <div class="cols w">
+    <ul class="bul">
+      <li data-s="1" data-cap="Even parity: 1-এর মোট সংখ্যা যেন জোড় হয় — এমন parity bit যোগ করা।"><b>Even parity:</b> 1-এর সংখ্যা জোড়</li>
+      <li data-s="2" data-cap="একটা bit উল্টালে 1-এর সংখ্যা বিজোড় — error ধরা পড়ে। কিন্তু দুটো bit উল্টালে ধরা যায় না।"><b>সীমা:</b> 1 bit ধরে, 2 bit ধরে না</li>
+      <li data-s="3" data-cap="Two-dimensional parity: প্রতি row ও column-এর parity। এতে error-র row ও column দুটো পাওয়া যায়।"><b>2D parity:</b> row + column parity</li>
+      <li data-s="4" data-cap="Row আর column-এর যে parity ভুল, তাদের ছেদবিন্দুর bit-ই উল্টেছে — তাই single bit error ঠিকও করা যায়।"><b>ফল:</b> single error সনাক্ত ও সংশোধন</li>
+    </ul>
+    <div class="dia">
+      <div class="stack">
+        <div class="eq" data-s="1"><span class="k">data  </span>1011001 <span class="k">⇒ চারটা 1 ⇒ parity bit </span><span class="g">0</span> <span class="k">⇒ </span>1011001<span class="g">0</span></div>
+        <div class="eq" data-s="2"><span class="k">received </span>10<span class="v">0</span>10010 <span class="k">⇒ তিনটা 1 (বিজোড়) ⇒ </span><span class="v">error!</span></div>
+        <table class="tb mono" style="font-size:15px;text-align:center" data-s="3">
+          <tr><th></th><th>c1</th><th>c2</th><th>c3</th><th>c4</th><th>row parity</th></tr>
+          <tr><td><b>r1</b></td><td>1</td><td>0</td><td>1</td><td>0</td><td>0</td></tr>
+          <tr><td><b>r2</b></td><td>1</td><td>1</td><td>1</td><td>1</td><td>0</td></tr>
+          <tr><td><b>r3</b></td><td>0</td><td>1</td><td>1</td><td>1</td><td>1</td></tr>
+          <tr><td><b>col parity</b></td><td>0</td><td>0</td><td>1</td><td>0</td><td>1</td></tr>
+        </table>
+        <div class="obox red" data-s="4">r2-র row parity ও c2-র column parity ভুল ⇒ <b>(r2, c2)</b> bit উল্টেছে ⇒ flip করে ঠিক।</div>
+      </div>
+    </div>
+  </div>
+  <div class="note">উদাহরণের মান আমার তৈরি।</div>
+</section>
+
+<!-- ============ 09 ============ -->
+<section id="cksum" data-part="Part 2 · Error detection" data-cap="Internet checksum — Class 13-এর UDP checksum-এর মতোই।">
+  <div class="nosrc part">আংশিক — Class 13-এ করা · বাকিটা বই থেকে</div>
+  <div class="kicker">Class 22 · Checksumming methods</div>
+  <h2>Checksum: 16-bit যোগ, 1's complement</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="Data-কে 16-bit word-এর ক্রম ধরে সব যোগ করো।"><b>১:</b> 16-bit word যোগ</li>
+      <li data-s="2" data-cap="Overflow (carry) হলে সেটা আবার নিচে যোগ করো — wraparound।"><b>২:</b> carry wraparound</li>
+      <li data-s="3" data-cap="ফলের 1's complement (সব bit উল্টে) হলো checksum।"><b>৩:</b> 1's complement = checksum</li>
+      <li data-s="4" data-cap="Receiver সব word ও checksum যোগ করে — ফল সব 1 হলে error নেই।"><b>Receiver:</b> যোগফল সব 1 হলে ঠিক</li>
+    </ul>
+    <div class="dia">
+      <div class="stack">
+        <div class="eq" data-s="1"><span class="k">w1   </span>0110 0110 0110 0000<br><span class="k">w2 + </span>0101 0101 0101 0101<br><span class="k">sum  </span>1011 1011 1011 0101</div>
+        <div class="eq" data-s="2"><span class="k">carry না থাকায় wraparound নেই এখানে।</span></div>
+        <div class="eq" data-s="3"><span class="k">checksum </span><span class="v">0100 0100 0100 1010</span> <span class="k">(sum-এর complement)</span></div>
+        <div class="obox green" data-s="4">receiver: sum + checksum = <b>1111 1111 1111 1111</b> ✓</div>
+      </div>
+    </div>
+  </div>
+  <div class="note">উদাহরণ আমার তৈরি — Class 13-এর বিস্তারিত worked example দেখো।</div>
+</section>
+
+<!-- ============ 10 ============ -->
+<section id="crc-idea" data-part="Part 2 · Error detection" data-cap="CRC: সবচেয়ে শক্তিশালী — polynomial code।">
+  <div class="nosrc">ফাইলে নেই · বই থেকে</div>
+  <div class="kicker">Class 22 · Cyclic redundancy check</div>
+  <h2>CRC-র ধারণা</h2>
+  <div class="cols">
+    <ul class="bul">
+      <li data-s="1" data-cap="Data D (d bit) আর একটা generator G (r+1 bit) — দুই পক্ষ আগে থেকে এটা জানে। G-র প্রথম bit 1।"><b>D</b> (d bit) আর <b>G</b> (r + 1 bit)</li>
+      <li data-s="2" data-cap="লক্ষ্য: r টা CRC bit R বের করা, যেন ⟨D, R⟩ (d + r bit) G দিয়ে নিঃশেষে ভাগ যায় (modulo-2)।"><b>লক্ষ্য:</b> ⟨D,R⟩ ÷ G, remainder 0</li>
+      <li data-s="3" data-cap="সূত্র: R = remainder of (D · 2^r) ÷ G, modulo-2 arithmetic — যোগ ও বিয়োগ দুটোই XOR।"><b>R</b> = (D·2ʳ) mod G</li>
+      <li data-s="4" data-cap="Receiver ⟨D,R⟩-কে G দিয়ে ভাগ করে: remainder ≠ 0 হলে error; = 0 হলে ধরে নেয় error নেই।"><b>Receiver:</b> remainder ≠ 0 ⇒ error</li>
+    </ul>
+    <div class="dia">
+      <div class="stack">
+        <div class="statrow" data-s="1">
+          <div class="stat"><div class="n b">D</div><div class="t">data bits (d)</div></div>
+          <div class="stat"><div class="n r">R</div><div class="t">CRC bits (r)</div></div>
+          <div class="stat"><div class="n g">G</div><div class="t">generator (r+1)</div></div>
+        </div>
+        <div class="eq" data-s="2"><span class="k">send </span>⟨ D | R ⟩ &nbsp;<span class="k">d + r bit</span><br><span class="k">condition </span>⟨D,R⟩ mod G = <span class="g">0</span></div>
+        <div class="eq" data-s="3"><span class="k">R = </span>(D · 2<sup>r</sup>) mod G &nbsp;<span class="k">(modulo-2: + = − = XOR)</span></div>
+        <div class="obox green" data-s="4">Burst error (r+1 bit-এর কম) 100% ধরা পড়ে — তাই Ethernet CRC-32 ব্যবহার করে।</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 11 ============ -->
+<section id="crc-example" data-part="Part 2 · Error detection" data-cap="CRC worked example: D = 101110, G = 1001।">
+  <div class="nosrc">ফাইলে নেই · বই থেকে</div>
+  <div class="kicker">Class 22 · CRC worked example</div>
+  <h2>D = 101110, G = 1001 ⇒ R = ?</h2>
+  <div class="cols w">
+    <ul class="bul">
+      <li data-s="1" data-cap="G = 1001 ⇒ 4 bit ⇒ r = 3। D · 2³ = 101110 000 (D-র পর তিনটা 0)।"><b>১:</b> r = 3 ⇒ 101110<b>000</b></li>
+      <li data-s="2" data-cap="প্রথম 4 bit 1011 ⊕ 1001 = 0010। বাকি bit নামিয়ে আনো।"><b>২:</b> XOR করো, যেখানে সামনে 1 সেখানে</li>
+      <li data-s="3" data-cap="যেখানে বামের bit 0, সেখানে ভাগ করার দরকার নেই — পরের 1 পর্যন্ত এগোও। আবার 1010 ⊕ 1001 = 0011।"><b>৩:</b> পরের 1 থেকে আবার</li>
+      <li data-s="4" data-cap="এভাবে চারবার XOR; শেষে শেষ তিন bit 011 — এটাই R।"><b>৪:</b> শেষ 3 bit = <b>R = 011</b></li>
+      <li data-s="5" data-cap="যাচাই: 101110 011-কে 1001 দিয়ে ভাগ করলে remainder 000 — ঠিক।"><b>৫:</b> যাচাই: 101110011 ÷ 1001 = 000</li>
+    </ul>
+    <div class="dia">
+      <div class="eq" style="font-size:16px">
+        <div data-s="1"><span class="k">D·2³   </span>1 0 1 1 1 0 0 0 0</div>
+        <div data-s="2"><span class="k">⊕ 1001 </span><span class="v">1 0 0 1</span>  → 0 0 1 0 1 0 0 0 0</div>
+        <div data-s="3"><span class="k">⊕ 1001 </span>&nbsp;&nbsp;&nbsp;&nbsp;<span class="v">1 0 0 1</span> → 0 0 0 0 1 1 0 0 0</div>
+        <div data-s="4"><span class="k">⊕ 1001 </span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="v">1 0 0 1</span> → 0 0 0 0 0 1 0 1 0</div>
+        <div data-s="4"><span class="k">⊕ 1001 </span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="v">1 0 0 1</span> → 0 0 0 0 0 0 0 <span class="g">1 1</span> <span class="k">⇒ ...011</span></div>
+      </div>
+      <div class="statrow" style="margin-top:14px" data-s="4">
+        <div class="stat"><div class="n r">011</div><div class="t">R (CRC bits)</div></div>
+        <div class="stat"><div class="n b">101110011</div><div class="t">পাঠানো frame ⟨D,R⟩</div></div>
+        <div class="stat" data-s="5"><div class="n g">000</div><div class="t">receiver-এ remainder</div></div>
+      </div>
+    </div>
+  </div>
+  <div class="note">আমার করা সমাধান (বইয়ের একই উদাহরণ)। মাঝের ধাপের লেখা সরলীকৃত — শেষ remainder 011 ঠিক।</div>
+</section>
+
+<!-- ============ 12 PART 3 ============ -->
+<section id="part-3" class="dark divider" data-background-color="#1a1a1a" data-part="Part 3 · Practice" data-cap="Part 3: Study guide ও নিজের practice।">
+  <div class="kicker">Part 3</div>
+  <h1>Practice</h1>
+  <div class="rule"></div>
+  <ol class="plist"></ol>
+</section>
+
+<!-- ============ 13 ============ -->
+<section id="practice" data-part="Part 3 · Practice" data-cap="Study guide Knowledge Test #1 Q1 ও নিজের practice।">
+  <div class="kicker">Study guide · Knowledge Test #1 Q1 · নিজের practice</div>
+  <h2>Practice questions</h2>
+  <div class="qa">
+    <div class="q" data-s="1" data-cap="KT#1 Q1: ছয়টা link layer service।">
+      <div class="qn">KT#1 · Q1</div>
+      <div class="qt">Data link layer-এর ছয়টা service বর্ণনা করো।</div>
+      <button>Show answer</button>
+      <div class="ans"><div><ul>
+        <li><b>Framing</b> · <b>Link access</b> (MAC) · <b>Reliable delivery</b> · <b>Flow control</b> · <b>Error detection</b> · <b>Error correction</b> (সাথে half/full-duplex)।</li>
+        <li>প্রতিটার এক লাইনের ব্যাখ্যা service slide-এ। <i>(ফাইলে শুধু Framing, Link access নাম আছে; বাকিগুলো বই থেকে)</i></li>
+      </ul></div></div>
+    </div>
+    <div class="q" data-s="2" data-cap="Practice: even parity।">
+      <div class="qn">Practice A</div>
+      <div class="qt">1101011 data-র even parity bit কত? পুরো পাঠানো word কী?</div>
+      <button>Show answer</button>
+      <div class="ans"><div><ul>
+        <li>1101011-এ 1 আছে 5টা (বিজোড়) ⇒ parity bit <b>1</b>। Word: <b>11010111</b>। <i>(আমার করা সমাধান)</i></li>
+      </ul></div></div>
+    </div>
+    <div class="q" data-s="3" data-cap="Practice: CRC নিজে করো।">
+      <div class="qn">Practice B</div>
+      <div class="qt">D = 1101011011, G = 10011 হলে CRC bit R কত?</div>
+      <button>Show answer</button>
+      <div class="ans"><div><ul>
+        <li>r = 4 ⇒ D·2⁴ = 1101011011<b>0000</b>, modulo-2 ভাগ করে <b>R = 1110</b>। Frame: 11010110111110। <i>(আমার করা সমাধান; programmatically যাচাই)</i></li>
+      </ul></div></div>
+    </div>
+    <div class="q" data-s="4" data-cap="Concept: parity-র দুর্বলতা।">
+      <div class="qn">Concept check</div>
+      <div class="qt">Single-bit parity কেন সব error ধরতে পারে না?</div>
+      <button>Show answer</button>
+      <div class="ans"><div><ul>
+        <li>দুটো bit একসাথে উল্টালে 1-এর সংখ্যার জোড়/বিজোড় বদলায় না ⇒ error অজানা থেকে যায়।</li>
+        <li>এজন্য 2D parity, checksum বা CRC লাগে।</li>
+      </ul></div></div>
+    </div>
+  </div>
+</section>
+
+</div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+<script src="../../shared/course.js"></script>
+<script src="../../shared/diagrams.js"></script>
+<script src="../../shared/deck.js"></script>
+<script>Deck.start({ cls: 22 });</script>
+</body>
+</html>
